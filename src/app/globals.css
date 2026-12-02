@@ -1,26 +1,139 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  --font-urdu: var(--font-noto-arabic), system-ui, Tahoma, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+}
+
+@layer base {
+  body {
+    background-color: #f8fafc;
+    background-image: radial-gradient(
+      ellipse 85% 32% at 50% 0%,
+      rgba(13, 148, 136, 0.085),
+      transparent 72%
+    );
+    background-repeat: no-repeat;
+    color: var(--foreground);
+    font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Crisp Urdu Script Typography */
+[dir="rtl"],
+.font-urdu {
+  font-family: var(--font-noto-arabic), "Segoe UI", Tahoma, sans-serif;
+  line-height: 1.95;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.25s ease-out both;
+}
+
+/* High Contrast Accessibility (WCAG AAA) */
+.high-contrast {
+  --background: #020617;
+  --foreground: #ffffff;
+  background-color: #020617 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+}
+
+.high-contrast header,
+.high-contrast footer,
+.high-contrast main,
+.high-contrast section,
+.high-contrast article,
+.high-contrast [class*="bg-white"],
+.high-contrast [class*="bg-slate-50"],
+.high-contrast [class*="bg-slate-100"],
+.high-contrast [class*="bg-teal-50"],
+.high-contrast [class*="bg-rose-50"],
+.high-contrast [class*="bg-amber-50"],
+.high-contrast [class*="bg-sky-50"],
+.high-contrast [class*="bg-emerald-50"] {
+  background-color: #020617 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: rgba(251, 191, 36, 0.6) !important;
+}
+
+.high-contrast input,
+.high-contrast textarea {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  border-color: rgba(251, 191, 36, 0.75) !important;
+}
+
+.high-contrast button {
+  border-color: rgba(251, 191, 36, 0.7) !important;
+}
+
+.high-contrast p,
+.high-contrast h1,
+.high-contrast h2,
+.high-contrast h3,
+.high-contrast h4,
+.high-contrast td,
+.high-contrast th,
+.high-contrast label {
+  color: #f8fafc !important;
+}
+
+/* Elderly / Large Font Mode (Smooth tactile scaling without overflow) */
+.elderly-scale {
+  font-size: 1.09rem;
+}
+
+.elderly-scale p,
+.elderly-scale li,
+.elderly-scale td,
+.elderly-scale th {
+  font-size: 1.05rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.elderly-scale button,
+.elderly-scale label {
+  min-height: 46px;
+}
+
+.elderly-scale input {
+  min-height: 48px;
+  font-size: 1.05rem;
+}
+
+/* Clean Print Stylesheet for Pill Chart & ER Handout */
+@media print {
+  header,
+  footer,
+  button,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  main {
+    background: white !important;
+    background-image: none !important;
+    color: black !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
 }

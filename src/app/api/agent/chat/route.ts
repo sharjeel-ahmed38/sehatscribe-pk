@@ -1,0 +1,269 @@
+import { NextRequest, NextResponse } from "next/server";
+import { formatActionableGeminiError, generateContentWithFallback } from "@/lib/gemini";
+import { SehatDatabase } from "@/lib/db";
+import { AgentTools } from "@/lib/agentTools";
+import { ChatActionExecuted, ChatMessage, Language } from "@/lib/types";
+
+export const runtime = "nodejs";
+
+type SlotType = "subah" | "dopehar" | "shaam" | "raat";
+
+function detectSlotFromText(text: string): SlotType | null {
+  const q = text.toLowerCase();
+  if (q.includes("subah") || q.includes("morning") || q.includes("breakfast") || text.includes("صبح")) return "subah";
+  if (q.includes("dopehar") || q.includes("afternoon") || q.includes("lunch") || text.includes("دوپہر")) return "dopehar";
+  if (q.includes("shaam") || q.includes("evening") || text.includes("شام")) return "shaam";
+  if (q.includes("raat") || q.includes("night") || q.includes("dinner") || text.includes("رات")) return "raat";
+  return null;
+}
+
+function tryHandleVoiceAction(
+  message: string,
+  patientId: string,
+  language: Language,
+  documentContext?: { medicines?: { name: string; strength?: string }[] }
+): { replyText: string; actionExecuted: ChatActionExecuted } | null {
+  const q = message.toLowerCase();
+
+  // Action 1: Mark dose slot as taken (e.g., "Raat ki dawai taken mark kar do" / "Mark morning dose taken")
+  const isMarkTakenIntent =
+    (q.includes("mark") || q.includes("taken") || q.includes("le li") || q.includes("kha li") || q.includes("done") || message.includes("لے لی") || message.includes("مکمل")) &&
+    (q.includes("dawai") || q.includes("dose") || q.includes("medicine") || q.includes("goli") || detectSlotFromText(message) !== null || message.includes("دوا"));
+
+  if (isMarkTakenIntent) {
+    const slot = detectSlotFromText(message);
+    if (slot) {
+      const updated = SehatDatabase.markScheduleSlotTaken(patientId, slot);
+      const medNames = updated.map((u) => u.medicineName).join(", ");
+      const summary = updated.length > 0
+        ? `Marked ${updated.length} dose(s) in ${slot.toUpperCase()} slot as Taken (${medNames}).`
+        : `No scheduled doses found in ${slot.toUpperCase()} slot for today.`;
+
+      let replyText = "";
+      if (updated.length > 0) {
+        if (language === "urdu") {
+          replyText = `${slot} کے وقت کی ${updated.length} دوا (${medNames}) کامیابی سے "لے لی گئی" (Taken) نشان زد کر دی گئی ہے۔`;
+        } else if (language === "roman_urdu") {
+          replyText = `Ji bilkul! ${slot.toUpperCase()} slot ki ${updated.length} dawai (${medNames}) DB mein "Taken" mark kar di gayi hai.`;
+        } else {
+          replyText = `Done! Marked ${updated.length} medication(s) in the ${slot.toUpperCase()} slot (${medNames}) as Taken in the database.`;
+        }
+      } else {
+        if (language === "urdu") {
+          replyText = `آج کے شیڈول میں ${slot} کے وقت کوئی دوا موجود نہیں ہے۔`;
+        } else if (language === "roman_urdu") {
+          replyText = `Aaj ke schedule mein ${slot.toUpperCase()} slot mein koi dawai nahi mili.`;
+        } else {
+          replyText = `No scheduled medications were found in today's ${slot.toUpperCase()} slot.`;
+        }
+      }
+
+      return {
+        replyText,
+        actionExecuted: {
+          toolName: "mark_schedule_slot_taken",
+          summary,
+          data: { slot, updatedCount: updated.length, medicines: updated.map((u) => u.medicineName) }
+        }
+      };
+    }
+  }
+
+  // Action 2: Find cheap Pakistani DRAP generic alternative
+  const isGenericIntent =
+    q.includes("alternative") ||
+    q.includes("generic") ||
+    q.includes("sasta") ||
+    q.includes("sasti") ||
+    q.includes("cheaper") ||
+    q.includes("bachat") ||
+    message.includes("متبادل") ||
+    message.includes("سستی");
+
+  if (isGenericIntent) {
+    const patient = SehatDatabase.getPatientById(patientId);
+    const contextMeds = documentContext?.medicines?.length
+      ? documentContext.medicines
+      : patient?.activeMedications.map((m) => ({ name: m.name, strength: m.dosage })) || [];
+
+    const matchedInput = contextMeds.filter((m) => q.includes(m.name.toLowerCase().split(" ")[0]));
+    const targetMeds = matchedInput.length > 0 ? matchedInput : contextMeds;
+
+    if (targetMeds.length > 0) {
+      const genericResult = AgentTools.find_pakistani_generics(targetMeds);
+      const lines = genericResult.generics.map(
+        (g) => `${g.prescribedBrand} -> ${g.pakistaniGeneric} (Rs. ${g.genericPricePKR} vs Rs. ${g.originPricePKR}, save Rs. ${g.monthlySavingsPKR}/mo)`
+      );
+
+      let replyText = "";
+      if (language === "urdu") {
+        replyText = `DRAP منظور شدہ سستے پاکستانی متبادل: ${lines.join(" | ")}۔ ماہانہ مجموعی بچت تقریباً ${genericResult.totalMonthlySavingsPKR} روپے ہے۔`;
+      } else if (language === "roman_urdu") {
+        replyText = `Pakistani DRAP-approved saste generics: ${lines.join(" | ")}. Total mahana bachat taqreeban Rs. ${genericResult.totalMonthlySavingsPKR} ho sakti hai.`;
+      } else {
+        replyText = `DRAP-approved Pakistani generic alternatives: ${lines.join(" | ")}. Total estimated monthly savings: PKR ${genericResult.totalMonthlySavingsPKR}.`;
+      }
+
+      return {
+        replyText,
+        actionExecuted: {
+          toolName: "find_pakistani_generics",
+          summary: `Matched ${genericResult.generics.length} DRAP bioequivalent generic(s); PKR ${genericResult.totalMonthlySavingsPKR}/mo savings.`,
+          data: { totalMonthlySavingsPKR: genericResult.totalMonthlySavingsPKR, genericsCount: genericResult.generics.length }
+        }
+      };
+    }
+  }
+
+  // Action 3: Check today's pending schedule
+  const isScheduleQuery =
+    (q.includes("baqi") || q.includes("remaining") || q.includes("pending") || q.includes("schedule") || message.includes("باقی") || message.includes("شیڈول")) &&
+    (q.includes("dawai") || q.includes("dose") || q.includes("aaj") || q.includes("today") || message.includes("آج"));
+
+  if (isScheduleQuery) {
+    const todaySchedule = SehatDatabase.getSchedule(patientId);
+    const pending = todaySchedule.filter((s) => !s.taken);
+    const pendingDesc = pending.map((p) => `${p.medicineName} (${p.slot})`).join(", ");
+
+    let replyText = "";
+    if (pending.length === 0) {
+      replyText =
+        language === "urdu"
+          ? "ماشاءاللہ! آج کی تمام مقررہ ادویات لی جا چکی ہیں۔"
+          : language === "roman_urdu"
+          ? "MashaAllah! Aaj ki tamam dawaiyan li ja chuki hain."
+          : "All scheduled doses for today have been taken!";
+    } else {
+      replyText =
+        language === "urdu"
+          ? `آج کی باقی رہ جانے والی ادویات (${pending.length}): ${pendingDesc}۔`
+          : language === "roman_urdu"
+          ? `Aaj ki baqi ${pending.length} dawaiyan yeh hain: ${pendingDesc}.`
+          : `Remaining doses for today (${pending.length}): ${pendingDesc}.`;
+    }
+
+    return {
+      replyText,
+      actionExecuted: {
+        toolName: "get_pending_schedule",
+        summary: `Checked today's DB schedule: ${pending.length} pending out of ${todaySchedule.length} total doses.`,
+        data: { pendingCount: pending.length, totalCount: todaySchedule.length }
+      }
+    };
+  }
+
+  return null;
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { patientId = "patient-ammi-salma", message, language = "roman_urdu", documentContext } = body;
+
+    if (!message || typeof message !== "string" || !message.trim()) {
+      return NextResponse.json({ error: "Missing message query" }, { status: 400 });
+    }
+
+    const lang = (language as Language) || "roman_urdu";
+
+    // 1. Check Smart Voice-to-Action tool intents first
+    const actionResult = tryHandleVoiceAction(message.trim(), patientId, lang, documentContext);
+    if (actionResult) {
+      const assistantMsg: ChatMessage = {
+        id: `chat-${Date.now()}`,
+        role: "assistant",
+        content: actionResult.replyText,
+        language: lang,
+        timestamp: new Date().toISOString(),
+        actionExecuted: actionResult.actionExecuted
+      };
+
+      SehatDatabase.appendChatMessage(patientId, {
+        id: `user-${Date.now()}`,
+        role: "user",
+        content: message.trim(),
+        language: lang,
+        timestamp: new Date().toISOString()
+      });
+      SehatDatabase.appendChatMessage(patientId, assistantMsg);
+
+      return NextResponse.json({ message: assistantMsg });
+    }
+
+    // 2. General Conversational Clinical Q&A via live Gemini
+    const patient = SehatDatabase.getPatientById(patientId);
+    const existingMeds = patient?.activeMedications.map((m) => `${m.name} (${m.dosage}, ${m.frequency})`).join(", ") || "None";
+    const chronic = patient?.chronicConditions.join(", ") || "None";
+    const allergies = patient?.allergies.join(", ") || "None";
+
+    const systemPrompt = `
+You are the Conversational Follow-Up Clinical Agent of "SehatScribe PK", speaking to a patient or caregiver in Pakistan.
+Target Language: ${lang} (en = English, roman_urdu = Roman Urdu, urdu = Urdu Script).
+
+PATIENT CLINICAL PROFILE:
+- Patient Name: ${patient?.name || "Patient"}
+- Age & Gender: ${patient?.age || "64"}y, ${patient?.gender || "female"}
+- Chronic Conditions: ${chronic}
+- Allergies: ${allergies}
+- Currently Active Medications: ${existingMeds}
+
+DOCUMENT CONTEXT (Current analyzed prescription or lab report):
+${documentContext ? JSON.stringify(documentContext, null, 2) : "No specific document attached."}
+
+INSTRUCTIONS:
+1. Provide warm, medically sound, empathetic, and culturally tuned answers.
+2. If answering in Roman Urdu, use simple everyday Pakistani conversational Urdu (e.g., "Aap yeh dawai khanay ke foran baad paani ke sath lein...", "Khali pait har giz na lein...").
+3. If answering in Urdu, write elegant, easy-to-read Urdu Nastaliq style phrasing.
+4. If answering in English, keep it crisp, direct, and free of medical jargon.
+5. Emphasize patient safety: never contradict critical safety alerts (e.g. Brufen + Loprin bleeding hazard).
+6. Keep response concise (under 150 words) so it is clear and quick to read or listen to via Text-to-Speech.
+`;
+
+    let replyText = "";
+    try {
+      const { response } = await generateContentWithFallback({
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: `${systemPrompt}\n\nUSER QUESTION: ${message.trim()}` }]
+          }
+        ]
+      });
+      replyText = (response.text || "").trim();
+    } catch (genErr) {
+      const actionableError = formatActionableGeminiError(genErr);
+      console.error("Gemini chat error:", genErr);
+      return NextResponse.json({ error: actionableError }, { status: 502 });
+    }
+
+    if (!replyText) {
+      return NextResponse.json(
+        { error: "Gemini returned an empty response. Please rephrase your question and try again." },
+        { status: 502 }
+      );
+    }
+
+    const assistantMsg: ChatMessage = {
+      id: `chat-${Date.now()}`,
+      role: "assistant",
+      content: replyText,
+      language: lang,
+      timestamp: new Date().toISOString()
+    };
+
+    SehatDatabase.appendChatMessage(patientId, {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: message.trim(),
+      language: lang,
+      timestamp: new Date().toISOString()
+    });
+    SehatDatabase.appendChatMessage(patientId, assistantMsg);
+
+    return NextResponse.json({ message: assistantMsg });
+  } catch (err: unknown) {
+    console.error("Chat API error:", err);
+    const msg = err instanceof Error ? err.message : "Internal chat error";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}

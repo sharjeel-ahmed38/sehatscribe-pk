@@ -1,0 +1,194 @@
+export type Language = "en" | "roman_urdu" | "urdu";
+
+export interface PatientProfile {
+  id: string;
+  name: string;
+  relationship: string;
+  age: number;
+  gender: "female" | "male" | "other";
+  allergies: string[];
+  chronicConditions: string[];
+  activeMedications: ActiveMedication[];
+  createdAt: string;
+}
+
+export interface ActiveMedication {
+  id: string;
+  name: string;
+  dosage: string;
+  frequency: string;
+  timing: "before_food" | "after_food" | "with_food" | "anytime";
+  slots: ("subah" | "dopehar" | "shaam" | "raat")[];
+  prescribedBy?: string;
+  prescribedDate: string;
+  notes?: string;
+}
+
+export interface MedicationScheduleItem {
+  id: string;
+  patientId: string;
+  medicineName: string;
+  dosage: string;
+  timing: "before_food" | "after_food" | "with_food" | "anytime";
+  slot: "subah" | "dopehar" | "shaam" | "raat";
+  taken: boolean;
+  takenAt?: string;
+  instructionsUrdu: string;
+  instructionsRoman: string;
+  instructionsEnglish: string;
+  date: string;
+}
+
+export interface ExtractedMedicine {
+  id: string;
+  name: string;
+  strength: string;
+  frequency: string;
+  duration: string;
+  foodTiming: "before_food" | "after_food" | "with_food" | "anytime";
+  slots: ("subah" | "dopehar" | "shaam" | "raat")[];
+  confidence: number;
+  instructions: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+}
+
+export interface LabBiomarker {
+  name: string;
+  value: number | string;
+  unit: string;
+  normalMin?: number;
+  normalMax?: number;
+  status: "Normal" | "High" | "Low" | "Critical";
+  interpretation: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+}
+
+export interface DrugInteraction {
+  severity: "HIGH" | "MEDIUM" | "LOW";
+  drugsInvolved: string[];
+  clinicalReason: string;
+  recommendation: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+}
+
+export interface PakistaniGenericAlternative {
+  prescribedBrand: string;
+  activeMolecule: string;
+  pakistaniGeneric: string;
+  originPricePKR: number;
+  genericPricePKR: number;
+  monthlySavingsPKR: number;
+  drapApprovedNotes: string;
+}
+
+export interface RedFlagAlert {
+  level: "EMERGENCY" | "WARNING" | "ADVISORY";
+  title: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+  details: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+  actionRequired: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+}
+
+export interface TelemetryInfo {
+  modelUsed: string;
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedCostUSD: number;
+  estimatedCostPKR: number;
+  totalDurationMs: number;
+  stepsCompleted: number;
+  totalSteps: number;
+}
+
+export interface DocumentAnalysisResult {
+  id: string;
+  patientId: string;
+  documentType: "prescription" | "lab_report";
+  doctorOrLabInfo: {
+    doctorName?: string;
+    clinicOrLabName?: string;
+    specialty?: string;
+    date?: string;
+    city?: string;
+  };
+  medicines?: ExtractedMedicine[];
+  biomarkers?: LabBiomarker[];
+  interactions?: DrugInteraction[];
+  generics?: PakistaniGenericAlternative[];
+  redFlags?: RedFlagAlert[];
+  doctorQuestions: {
+    en: string[];
+    roman_urdu: string[];
+    urdu: string[];
+  };
+  summary: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+  totalMonthlySavingsPKR?: number;
+  rawAnalysisTimestamp: string;
+  thumbnailBase64?: string;
+  telemetry?: TelemetryInfo;
+}
+
+export interface AgentStepTrace {
+  id: string;
+  agentName: string;
+  toolName: string;
+  status: "queued" | "running" | "done" | "error";
+  durationMs: number;
+  details: string;
+  modelUsed?: string;
+  tokenUsage?: {
+    promptTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+  };
+  payload?: Record<string, unknown>;
+  output?: Record<string, unknown>;
+}
+
+export interface ChatActionExecuted {
+  toolName: string;
+  summary: string;
+  data?: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  language: Language;
+  timestamp: string;
+  agentTraces?: AgentStepTrace[];
+  actionExecuted?: ChatActionExecuted;
+}
+
+export interface AppDatabase {
+  patients: PatientProfile[];
+  records: DocumentAnalysisResult[];
+  schedules: MedicationScheduleItem[];
+  chatHistory: Record<string, ChatMessage[]>;
+}

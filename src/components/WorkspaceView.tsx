@@ -1,0 +1,259 @@
+"use client";
+
+import React, { useState } from "react";
+import { DemoUploadBar } from "@/components/DemoUploadBar";
+import { AgentTracePanel } from "@/components/AgentTracePanel";
+import { ResultsView } from "@/components/ResultsView";
+import { FollowUpChat } from "@/components/FollowUpChat";
+import { DocumentAnalysisResult, AgentStepTrace, TelemetryInfo } from "@/lib/types";
+import { useAccessibility } from "@/lib/accessibilityContext";
+import { AlertCircle, RefreshCw, Sparkles, ShieldCheck } from "lucide-react";
+
+export const WorkspaceView: React.FC = () => {
+  const { activePatientId } = useAccessibility();
+  const [currentImage, setCurrentImage] = useState<string | null>(null);
+  const [currentMimeType, setCurrentMimeType] = useState<string>("image/png");
+  const [imageLabel, setImageLabel] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [traces, setTraces] = useState<AgentStepTrace[]>([]);
+  const [telemetry, setTelemetry] = useState<TelemetryInfo | null>(null);
+  const [latestResult, setLatestResult] = useState<DocumentAnalysisResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const startAnalysis = async (base64: string, mimeType: string, label: string) => {
+    setCurrentImage(base64);
+    setCurrentMimeType(mimeType);
+    setImageLabel(label);
+    setIsAnalyzing(true);
+    setTraces([]);
+    setTelemetry(null);
+    setLatestResult(null);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/agent/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: base64,
+          mimeType,
+          patientId: activePatientId
+        })
+      });
+
+      if (!response.ok || !response.body) {
+        throw new Error(`Server returned ${response.status}: Failed to start multi-agent analysis`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split(/\r?\n\r?\n/);
+        buffer = events.pop() || "";
+
+        for (const evt of events) {
+          if (!evt.trim()) continue;
+          const lines = evt.split(/\r?\n/);
+          let eventType = "";
+          let dataStr = "";
+
+          for (const line of lines) {
+            if (line.startsWith("event: ")) {
+              eventType = line.replace("event: ", "").trim();
+            } else if (line.startsWith("data: ")) {
+              dataStr = line.replace("data: ", "").trim();
+            }
+          }
+
+          if (dataStr) {
+            try {
+              const parsedData = JSON.parse(dataStr);
+              if (eventType === "trace") {
+                setTraces((prev) => {
+                  const idx = prev.findIndex((t) => t.id === parsedData.id);
+                  if (idx >= 0) {
+                    const copy = [...prev];
+                    copy[idx] = parsedData;
+                    return copy;
+                  }
+                  return [...prev, parsedData];
+                });
+              } else if (eventType === "result") {
+                if (parsedData.telemetry) {
+                  setTelemetry(parsedData.telemetry);
+                }
+                if (parsedData.record) {
+                  setLatestResult(parsedData.record);
+                  if (parsedData.record.telemetry && !parsedData.telemetry) {
+                    setTelemetry(parsedData.record.telemetry);
+                  }
+                }
+              } else if (eventType === "error") {
+                setErrorMessage(parsedData.message || "An error occurred during agent analysis");
+              }
+            } catch (pErr) {
+              console.warn("Parse error for event line:", pErr);
+            }
+          }
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Agent execution error:", err);
+      const msg = err instanceof Error ? err.message : "Multi-agent streaming pipeline failed";
+      setErrorMessage(msg);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const hasActiveDocument = Boolean(currentImage || traces.length > 0 || latestResult || errorMessage);
+
+  return (
+    <div className="space-y-6">
+      {/* 1-Click Demo Cards & Upload Dropzone */}
+      <DemoUploadBar onImageSelected={startAnalysis} isAnalyzing={isAnalyzing} />
+
+      {/* Desktop 12-Col Grid / Mobile Stacked Workspace */}
+      {hasActiveDocument ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left 5 Columns: Document Preview + Vertical Timeline Stepper */}
+          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-28">
+            {currentImage && (
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
+                    Active Document
+                  </span>
+                  {isAnalyzing && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      Analyzing...
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-16 h-20 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={currentImage}
+                      alt="Document Preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-slate-900 text-sm line-clamp-2">{imageLabel}</h3>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {isAnalyzing
+                        ? "Multi-agent tools running sequentially..."
+                        : errorMessage
+                        ? "Pipeline paused on upstream error"
+                        : "Clinical extraction complete"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <AgentTracePanel traces={traces} isAnalyzing={isAnalyzing} telemetry={telemetry} />
+          </div>
+
+          {/* Right 7 Columns: Clinical Alerts, Results, Caregiver Card, Follow-Up Chat */}
+          <div className="lg:col-span-7 space-y-6 min-w-0">
+            {errorMessage && (
+              <div className="p-5 rounded-2xl bg-rose-50/80 border border-rose-200 border-s-4 border-s-rose-500 text-rose-950 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 mt-0.5" />
+                  <div className="min-w-0">
+                    <h4 className="font-bold text-sm">Gemini Vision / Agent Error</h4>
+                    <p className="text-xs mt-1 text-rose-900 break-words leading-relaxed">{errorMessage}</p>
+                  </div>
+                </div>
+                {currentImage && (
+                  <button
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={() =>
+                      startAnalysis(currentImage, currentMimeType, imageLabel || "Retry Document")
+                    }
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 self-start sm:self-center shadow-xs transition-colors"
+                  >
+                    Retry Analysis
+                  </button>
+                )}
+              </div>
+            )}
+
+            {isAnalyzing && !latestResult && !errorMessage && (
+              <div className="bg-white rounded-2xl p-8 border border-slate-200/80 shadow-sm text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-200 text-teal-700 mx-auto flex items-center justify-center">
+                  <RefreshCw className="w-6 h-6 animate-spin" />
+                </div>
+                <h3 className="font-bold text-slate-900 text-base">
+                  Orchestrating Clinical Safety Agents...
+                </h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Extracting handwritten prescriptions, cross-checking Ammi&apos;s Loprin/Glucophage history, and calculating DRAP PKR savings.
+                </p>
+              </div>
+            )}
+
+            {latestResult && (
+              <div className="space-y-6 animate-fadeIn">
+                <ResultsView
+                  record={latestResult}
+                  onRecordUpdated={(updated) => setLatestResult(updated)}
+                />
+
+                <FollowUpChat
+                  patientId={activePatientId}
+                  documentContext={{
+                    documentType: latestResult.documentType,
+                    doctorOrLabInfo: latestResult.doctorOrLabInfo,
+                    medicines: latestResult.medicines,
+                    biomarkers: latestResult.biomarkers,
+                    interactions: latestResult.interactions,
+                    generics: latestResult.generics,
+                    totalMonthlySavingsPKR: latestResult.totalMonthlySavingsPKR
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Clean Empty State Hero Prompt */
+        <div className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200/80 shadow-sm text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white mx-auto flex items-center justify-center shadow-sm">
+            <Sparkles className="w-6 h-6" />
+          </div>
+          <h3 className="text-lg font-extrabold text-slate-900">
+            Ready to Decode Handwritten Prescriptions &amp; Lab Reports
+          </h3>
+          <p className="text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
+            Click <strong className="text-slate-800">Sample 1 (Handwritten Rx)</strong> or{" "}
+            <strong className="text-slate-800">Sample 2 (Chughtai Lab)</strong> above, or upload a photo to launch the 6-tool Gemini Vision, Drug Safety, DRAP Generics &amp; Urdu Accessibility pipeline.
+          </p>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80">
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-700" />
+              Brufen + Loprin GI Bleed Guard
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80">
+              DRAP Generic PKR Savings
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80">
+              Urdu RTL &amp; Voice-to-Action
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
