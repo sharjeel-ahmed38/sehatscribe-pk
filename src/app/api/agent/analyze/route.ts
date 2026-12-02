@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { AgentTools } from "@/lib/agentTools";
 import { SehatDatabase } from "@/lib/db";
 import { calculateGeminiCost, formatActionableGeminiError } from "@/lib/gemini";
@@ -7,7 +7,58 @@ import { DocumentAnalysisResult, AgentStepTrace } from "@/lib/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_BASE64_CHARS = 20_000_000; // ~15MB decoded image limit
+
+function jsonError(error: string, code: string, status: number) {
+  return NextResponse.json({ error, code }, { status });
+}
+
 export async function POST(req: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonError("Request body must be a JSON object.", "INVALID_BODY", 400);
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return jsonError("Malformed JSON request body.", "INVALID_JSON", 400);
+  }
+
+  const imageBase64 = body.imageBase64;
+  const mimeType = typeof body.mimeType === "string" ? body.mimeType.trim() : "image/png";
+  const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "patient-ammi-salma";
+
+  if (typeof imageBase64 !== "string" || imageBase64.trim().length < 20) {
+    return jsonError("Missing or invalid imageBase64 payload.", "MISSING_IMAGE", 400);
+  }
+
+  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+    return jsonError(
+      `Unsupported mimeType "${mimeType}". Allowed: image/png, image/jpeg, image/webp.`,
+      "UNSUPPORTED_MIME_TYPE",
+      400
+    );
+  }
+
+  if (imageBase64.length > MAX_BASE64_CHARS) {
+    return jsonError(
+      "Image payload exceeds 15MB maximum limit. Please compress or resize the image.",
+      "PAYLOAD_TOO_LARGE",
+      413
+    );
+  }
+
+  const strippedBase64 = imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, "").trim();
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(strippedBase64) || strippedBase64.length < 16) {
+    return jsonError("Invalid base64 image encoding.", "INVALID_BASE64", 400);
+  }
+
+  if (!patientId || patientId.length > 100) {
+    return jsonError("Invalid patientId parameter.", "INVALID_PATIENT_ID", 400);
+  }
+
   const encoder = new TextEncoder();
 
   const customReadable = new ReadableStream({
@@ -18,15 +69,6 @@ export async function POST(req: NextRequest) {
 
       try {
         const pipelineStart = Date.now();
-        const body = await req.json();
-        const { imageBase64, mimeType = "image/png", patientId = "patient-ammi-salma" } = body;
-
-        if (!imageBase64 || typeof imageBase64 !== "string") {
-          sendEvent("error", { message: "No image payload provided. Please select or upload a PNG/JPEG/WEBP medical image." });
-          controller.close();
-          return;
-        }
-
         const traces: AgentStepTrace[] = [];
 
         function recordTrace(step: AgentStepTrace) {
@@ -73,7 +115,11 @@ export async function POST(req: NextRequest) {
             durationMs: t1Duration,
             modelUsed,
             tokenUsage: visionRes.tokenUsage,
-            details: `Extracted ${extractedDoc.documentType === "prescription" ? `${extractedDoc.medicines?.length || 0} medicines` : `${extractedDoc.biomarkers?.length || 0} biomarkers`} via ${modelUsed}.`,
+            details: `Extracted ${
+              extractedDoc.documentType === "prescription"
+                ? `${extractedDoc.medicines?.length || 0} medicines`
+                : `${extractedDoc.biomarkers?.length || 0} biomarkers`
+            } via ${modelUsed}.`,
             output: {
               modelUsed,
               tokenUsage: visionRes.tokenUsage,
@@ -97,12 +143,12 @@ export async function POST(req: NextRequest) {
             output: { error: actionableError }
           });
 
-          sendEvent("error", { message: actionableError });
+          sendEvent("error", { message: actionableError, code: "VISION_EXTRACTION_FAILED" });
           controller.close();
           return;
         }
 
-        // STEP 2: Clinical Safety & Pharmacist Agent - Tool 2: Check Drug Interactions
+        // STEP 2: Clinical Safety & Pharmacist Agent - Drug Interactions, Allergies & Duplicate Therapy
         const t2Start = Date.now();
         recordTrace({
           id: "step-2-safety",
@@ -110,7 +156,7 @@ export async function POST(req: NextRequest) {
           toolName: "check_drug_interactions",
           status: "running",
           durationMs: 0,
-          details: "Cross-referencing newly extracted drugs against patient's active DB medications..."
+          details: "Checking drug-drug interactions, patient allergies, and duplicate active ingredients..."
         });
 
         const newMedNames = extractedDoc.medicines?.map((m) => m.name) || [];
@@ -123,13 +169,14 @@ export async function POST(req: NextRequest) {
           toolName: "check_drug_interactions",
           status: "done",
           durationMs: t2Duration,
-          details: detectedInteractions.length > 0
-            ? `Flagged ${detectedInteractions.length} clinical interaction(s) including ${detectedInteractions[0].severity} risk!`
-            : "No severe cross-prescription interactions detected.",
+          details:
+            detectedInteractions.length > 0
+              ? `Flagged ${detectedInteractions.length} clinical alert(s) (interactions/allergies/duplicates).`
+              : "No drug interactions, allergy conflicts, or duplicate therapies detected.",
           output: { interactionsFound: detectedInteractions }
         });
 
-        // STEP 3: Clinical Safety & Pharmacist Agent - Tool 3: Find Pakistani Generics
+        // STEP 3: Clinical Safety & Pharmacist Agent - Find Pakistani Generics
         const t3Start = Date.now();
         recordTrace({
           id: "step-3-generics",
@@ -155,7 +202,7 @@ export async function POST(req: NextRequest) {
           output: genericMatches
         });
 
-        // STEP 4: Clinical Safety & Pharmacist Agent - Tool 4: Triage Red Flags
+        // STEP 4: Clinical Safety & Pharmacist Agent - Triage Red Flags
         const t4Start = Date.now();
         recordTrace({
           id: "step-4-redflags",
@@ -184,7 +231,7 @@ export async function POST(req: NextRequest) {
           output: triage
         });
 
-        // STEP 5: Care & Accessibility Agent - Tool 5: Save Medication Schedule
+        // STEP 5: Care & Accessibility Agent - Save Medication Schedule
         const t5Start = Date.now();
         recordTrace({
           id: "step-5-schedule",
@@ -208,7 +255,7 @@ export async function POST(req: NextRequest) {
           output: { savedDosesCount: savedDoses.length }
         });
 
-        // STEP 6: Care & Accessibility Agent - Tool 6: Generate Accessible Summary
+        // STEP 6: Care & Accessibility Agent - Generate Accessible Summary
         const t6Start = Date.now();
         recordTrace({
           id: "step-6-summary",
@@ -290,7 +337,7 @@ export async function POST(req: NextRequest) {
       } catch (err: unknown) {
         console.error("Agent loop failure:", err);
         const errorMsg = err instanceof Error ? err.message : "Internal multi-agent orchestration error";
-        sendEvent("error", { message: errorMsg });
+        sendEvent("error", { message: errorMsg, code: "ORCHESTRATION_ERROR" });
         controller.close();
       }
     }

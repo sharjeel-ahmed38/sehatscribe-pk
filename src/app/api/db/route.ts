@@ -36,7 +36,17 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { action, scheduleId, patient, patientId = "patient-ammi-salma", recordId, medicineIndex, newName, newStrength } = body;
+    const {
+      action,
+      scheduleId,
+      patient,
+      patientId = "patient-ammi-salma",
+      recordId,
+      medicineIndex,
+      newName,
+      newStrength,
+      allergies
+    } = body;
 
     if (action === "toggleSchedule" && scheduleId) {
       const updated = SehatDatabase.toggleScheduleItem(scheduleId);
@@ -46,6 +56,15 @@ export async function POST(req: NextRequest) {
     if (action === "createPatient" && patient) {
       SehatDatabase.addPatient(patient);
       return NextResponse.json({ success: true, patient });
+    }
+
+    if (action === "updateAllergies" && Array.isArray(allergies)) {
+      const cleanAllergies = allergies.filter((a): a is string => typeof a === "string");
+      const updatedPatient = SehatDatabase.updatePatientAllergies(patientId, cleanAllergies);
+      if (!updatedPatient) {
+        return NextResponse.json({ error: "Patient not found", code: "PATIENT_NOT_FOUND" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, patient: updatedPatient });
     }
 
     if (

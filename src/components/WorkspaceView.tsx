@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { DemoUploadBar } from "@/components/DemoUploadBar";
 import { AgentTracePanel } from "@/components/AgentTracePanel";
 import { ResultsView } from "@/components/ResultsView";
 import { FollowUpChat } from "@/components/FollowUpChat";
 import { DocumentAnalysisResult, AgentStepTrace, TelemetryInfo } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
-import { AlertCircle, RefreshCw, Sparkles, ShieldCheck } from "lucide-react";
+import { AlertCircle, RefreshCw, Sparkles, ShieldCheck, ShieldAlert, Plus, X } from "lucide-react";
 
 export const WorkspaceView: React.FC = () => {
   const { activePatientId } = useAccessibility();
@@ -19,6 +19,69 @@ export const WorkspaceView: React.FC = () => {
   const [telemetry, setTelemetry] = useState<TelemetryInfo | null>(null);
   const [latestResult, setLatestResult] = useState<DocumentAnalysisResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Patient Allergy Profile state (customizable tags persisted to DB)
+  const [allergies, setAllergies] = useState<string[]>(["Penicillin", "Sulfa (Sulfonamides)"]);
+  const [newAllergyInput, setNewAllergyInput] = useState("");
+  const [savingAllergies, setSavingAllergies] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/db?type=patients")
+      .then((r) => r.json())
+      .then((d) => {
+        const patient = (d.patients || []).find((p: { id: string }) => p.id === activePatientId) || d.patients?.[0];
+        if (patient?.allergies) {
+          setAllergies(patient.allergies);
+        }
+      })
+      .catch(() => {
+        // Ignore initial load errors
+      });
+  }, [activePatientId]);
+
+  const persistAllergies = async (updatedList: string[]) => {
+    setSavingAllergies(true);
+    try {
+      const res = await fetch("/api/db", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "updateAllergies",
+          patientId: activePatientId,
+          allergies: updatedList
+        })
+      });
+      const data = await res.json();
+      if (data.success && data.patient?.allergies) {
+        setAllergies(data.patient.allergies);
+      }
+    } catch {
+      // Revert silently if offline
+    } finally {
+      setSavingAllergies(false);
+    }
+  };
+
+  const handleAddAllergy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newAllergyInput.trim();
+    if (!cleaned || savingAllergies) return;
+    if (allergies.some((a) => a.toLowerCase() === cleaned.toLowerCase())) {
+      setNewAllergyInput("");
+      return;
+    }
+    const next = [...allergies, cleaned];
+    setNewAllergyInput("");
+    setAllergies(next);
+    await persistAllergies(next);
+  };
+
+  const handleRemoveAllergy = async (tag: string) => {
+    if (savingAllergies) return;
+    const next = allergies.filter((a) => a !== tag);
+    setAllergies(next);
+    await persistAllergies(next);
+  };
 
   const startAnalysis = async (base64: string, mimeType: string, label: string) => {
     setCurrentImage(base64);
@@ -42,7 +105,16 @@ export const WorkspaceView: React.FC = () => {
       });
 
       if (!response.ok || !response.body) {
-        throw new Error(`Server returned ${response.status}: Failed to start multi-agent analysis`);
+        let errDetail = `Server returned ${response.status}: Failed to start multi-agent analysis`;
+        try {
+          const errJson = await response.json();
+          if (errJson?.error) {
+            errDetail = errJson.code ? `[${errJson.code}] ${errJson.error}` : errJson.error;
+          }
+        } catch {
+          // Non-JSON error response
+        }
+        throw new Error(errDetail);
       }
 
       const reader = response.body.getReader();
@@ -118,6 +190,54 @@ export const WorkspaceView: React.FC = () => {
     <div className="space-y-6">
       {/* 1-Click Demo Cards & Upload Dropzone */}
       <DemoUploadBar onImageSelected={startAnalysis} isAnalyzing={isAnalyzing} />
+
+      {/* Patient Allergy Profile Bar (Persisted in DB & checked by Safety Agent) */}
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200">
+            <ShieldAlert className="w-3.5 h-3.5" />
+            Ammi&apos;s Documented Allergies:
+          </span>
+          {allergies.length === 0 ? (
+            <span className="text-xs text-slate-500 italic">No allergies recorded</span>
+          ) : (
+            allergies.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200"
+              >
+                <span>{tag}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveAllergy(tag)}
+                  className="text-amber-700 hover:text-rose-700"
+                  aria-label={`Remove ${tag} allergy`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))
+          )}
+        </div>
+
+        <form onSubmit={handleAddAllergy} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={newAllergyInput}
+            onChange={(e) => setNewAllergyInput(e.target.value)}
+            placeholder="Add allergy (e.g. NSAID, Sulfa)..."
+            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-teal-600 text-xs w-52"
+          />
+          <button
+            type="submit"
+            disabled={!newAllergyInput.trim() || savingAllergies}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add</span>
+          </button>
+        </form>
+      </div>
 
       {/* Desktop 12-Col Grid / Mobile Stacked Workspace */}
       {hasActiveDocument ? (
@@ -199,7 +319,7 @@ export const WorkspaceView: React.FC = () => {
                   Orchestrating Clinical Safety Agents...
                 </h3>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Extracting handwritten prescriptions, cross-checking Ammi&apos;s Loprin/Glucophage history, and calculating DRAP PKR savings.
+                  Extracting handwritten prescriptions, cross-checking Ammi&apos;s Loprin/Glucophage history &amp; allergies, and calculating DRAP PKR savings.
                 </p>
               </div>
             )}
@@ -238,18 +358,18 @@ export const WorkspaceView: React.FC = () => {
           </h3>
           <p className="text-sm text-slate-500 max-w-xl mx-auto leading-relaxed">
             Click <strong className="text-slate-800">Sample 1 (Handwritten Rx)</strong> or{" "}
-            <strong className="text-slate-800">Sample 2 (Chughtai Lab)</strong> above, or upload a photo to launch the 6-tool Gemini Vision, Drug Safety, DRAP Generics &amp; Urdu Accessibility pipeline.
+            <strong className="text-slate-800">Sample 2 (Chughtai Lab)</strong> above, or upload a photo to launch the 6-tool Gemini Vision, Drug Safety, Allergy Guard &amp; DRAP Generics pipeline.
           </p>
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80">
               <ShieldCheck className="w-3.5 h-3.5 text-teal-700" />
-              Brufen + Loprin GI Bleed Guard
+              Brufen + Loprin &amp; Penicillin Allergy Guard
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80">
-              DRAP Generic PKR Savings
+              Duplicate Therapy Deduplication
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80">
-              Urdu RTL &amp; Voice-to-Action
+              HITL &lt;85% Handwriting Verification
             </span>
           </div>
         </div>

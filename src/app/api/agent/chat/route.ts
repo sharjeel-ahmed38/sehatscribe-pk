@@ -155,16 +155,49 @@ function tryHandleVoiceAction(
   return null;
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const { patientId = "patient-ammi-salma", message, language = "roman_urdu", documentContext } = body;
+const ALLOWED_LANGUAGES = new Set<Language>(["en", "roman_urdu", "urdu"]);
+const MAX_MESSAGE_LENGTH = 2000;
 
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return NextResponse.json({ error: "Missing message query" }, { status: 400 });
+export async function POST(req: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Request body must be a JSON object.", code: "INVALID_BODY" }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON request body.", code: "INVALID_JSON" }, { status: 400 });
+  }
+
+  try {
+    const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "patient-ammi-salma";
+    const message = body.message;
+    const rawLang = typeof body.language === "string" ? body.language.trim() : "roman_urdu";
+    const documentContext =
+      body.documentContext && typeof body.documentContext === "object"
+        ? (body.documentContext as { medicines?: { name: string; strength?: string }[] })
+        : undefined;
+
+    if (!patientId || patientId.length > 100) {
+      return NextResponse.json({ error: "Invalid patientId.", code: "INVALID_PATIENT_ID" }, { status: 400 });
     }
 
-    const lang = (language as Language) || "roman_urdu";
+    if (typeof message !== "string" || !message.trim() || message.trim().length > MAX_MESSAGE_LENGTH) {
+      return NextResponse.json(
+        { error: `Message must be a non-empty string under ${MAX_MESSAGE_LENGTH} characters.`, code: "INVALID_MESSAGE" },
+        { status: 400 }
+      );
+    }
+
+    if (!ALLOWED_LANGUAGES.has(rawLang as Language)) {
+      return NextResponse.json(
+        { error: `Unsupported language "${rawLang}". Allowed: en, roman_urdu, urdu.`, code: "INVALID_LANGUAGE" },
+        { status: 400 }
+      );
+    }
+
+    const lang = rawLang as Language;
 
     // 1. Check Smart Voice-to-Action tool intents first
     const actionResult = tryHandleVoiceAction(message.trim(), patientId, lang, documentContext);

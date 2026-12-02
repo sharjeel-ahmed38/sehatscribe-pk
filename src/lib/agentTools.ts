@@ -1,7 +1,12 @@
 import { generateContentWithFallback, TokenUsageSummary } from "./gemini";
 import { SehatDatabase } from "./db";
-import { findPakistaniGenericsForMed, detectInteractions } from "./pakistaniData";
-import { DocumentAnalysisResult, AgentStepTrace, MedicationScheduleItem, ActiveMedication } from "./types";
+import {
+  findPakistaniGenericsForMed,
+  detectInteractions,
+  detectAllergyConflicts,
+  detectDuplicateTherapy
+} from "./pakistaniData";
+import { DocumentAnalysisResult, AgentStepTrace, MedicationScheduleItem, ActiveMedication, DrugInteraction } from "./types";
 
 type DailySlot = "subah" | "dopehar" | "shaam" | "raat";
 
@@ -218,23 +223,30 @@ CRITICAL RULES:
     };
   },
 
-  // Tool 2: Check Drug Interactions
-  check_drug_interactions: (newMedicines: string[], patientId: string) => {
+  // Tool 2: Check Drug Interactions, Allergy Conflicts & Duplicate Therapy
+  check_drug_interactions: (newMedicines: string[], patientId: string): DrugInteraction[] => {
     if (!newMedicines || newMedicines.length === 0) {
       return [];
     }
     const patient = SehatDatabase.getPatientById(patientId);
     const existingMeds = patient ? patient.activeMedications.map((m) => m.name) : [];
+    const allergies = patient?.allergies || [];
     const allMeds = [...newMedicines, ...existingMeds];
 
-    const detected = detectInteractions(allMeds);
-
-    return detected.map((item) => ({
+    const interactionAlerts: DrugInteraction[] = detectInteractions(allMeds).map((item) => ({
       severity: item.severity,
+      category: "interaction",
       drugsInvolved: [item.pair[0].toUpperCase(), item.pair[1].toUpperCase()],
       clinicalReason: item.clinicalReason,
+      whyThisAlert: item.whyThisAlert,
+      evidenceSource: item.evidenceSource,
       recommendation: item.recommendation
     }));
+
+    const allergyAlerts: DrugInteraction[] = detectAllergyConflicts(newMedicines, allergies);
+    const duplicateAlerts: DrugInteraction[] = detectDuplicateTherapy(newMedicines, existingMeds);
+
+    return [...allergyAlerts, ...interactionAlerts, ...duplicateAlerts];
   },
 
   // Tool 3: Find Pakistani Generics & Calculate PKR Savings

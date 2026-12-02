@@ -32,7 +32,7 @@ const DEFAULT_PATIENT_SALMA: PatientProfile = {
   relationship: "Mother",
   age: 64,
   gender: "female",
-  allergies: ["Penicillin suspected rash in childhood"],
+  allergies: ["Penicillin", "Sulfa (Sulfonamides)"],
   chronicConditions: ["Type 2 Diabetes Mellitus", "Hypertension", "Mild Osteoarthritis"],
   activeMedications: [
     {
@@ -329,6 +329,17 @@ export class SehatDatabase {
       patient.activeMedications = Array.from(map.values());
       this.writeRaw(db);
     }
+  }
+
+  static updatePatientAllergies(patientId: string, allergies: string[]): PatientProfile | null {
+    const db = this.readRaw();
+    const patient = db.patients.find((p) => p.id === patientId);
+    if (!patient) return null;
+    patient.allergies = Array.from(
+      new Set(allergies.map((a) => a.trim()).filter((a) => a.length > 0))
+    );
+    this.writeRaw(db);
+    return patient;
   }
 
   // Records / Documents

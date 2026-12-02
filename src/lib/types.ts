@@ -71,8 +71,11 @@ export interface LabBiomarker {
 
 export interface DrugInteraction {
   severity: "HIGH" | "MEDIUM" | "LOW";
+  category?: "interaction" | "allergy" | "duplicate_therapy";
   drugsInvolved: string[];
   clinicalReason: string;
+  whyThisAlert?: string;
+  evidenceSource?: string;
   recommendation: {
     en: string;
     roman_urdu: string;

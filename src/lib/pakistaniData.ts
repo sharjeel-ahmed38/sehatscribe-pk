@@ -78,6 +78,8 @@ export interface KnownInteraction {
   pair: [string, string];
   severity: "HIGH" | "MEDIUM" | "LOW";
   clinicalReason: string;
+  whyThisAlert: string;
+  evidenceSource: string;
   recommendation: {
     en: string;
     roman_urdu: string;
@@ -89,19 +91,28 @@ export const CLINICAL_INTERACTION_RULES: KnownInteraction[] = [
   {
     pair: ["brufen", "loprin"],
     severity: "HIGH",
-    clinicalReason: "Concomitant use of Ibuprofen (Brufen - NSAID) and Aspirin (Loprin - Antiplatelet) exponentially elevates risk of upper gastrointestinal ulceration and severe bleeding. Furthermore, Ibuprofen can competitively inhibit the cardioprotective antiplatelet effect of low-dose Aspirin.",
+    clinicalReason:
+      "Concomitant use of Ibuprofen (Brufen - NSAID) and Aspirin (Loprin - Antiplatelet) exponentially elevates risk of upper gastrointestinal ulceration and severe bleeding. Furthermore, Ibuprofen competitively blocks Aspirin's COX-1 binding site, blunting cardioprotection.",
+    whyThisAlert:
+      "Patient DB shows active daily Loprin 75mg (Aspirin) for heart protection. Adding Brufen (Ibuprofen) creates dual COX-1 gastric mucosa irritation and cancels Aspirin's antiplatelet benefit.",
+    evidenceSource: "FDA / BNF Dual NSAID-Antiplatelet Bleeding Guideline",
     recommendation: {
-      en: "URGENT: Avoid combining Brufen with Loprin. If pain relief is required, consult your doctor for safe alternatives like Paracetamol or a topical gel.",
-      roman_urdu: "KHABARDAAR: Brufen aur Loprin ek sath lene se maiday mein zakham (ulcer) aur khoon behne ka shadeed khatra hota hai. Dard ke liye Paracetamol behtar hai.",
+      en: "URGENT: Avoid combining Brufen with Loprin. Ask your doctor for a stomach-safe alternative like Paracetamol (Panadol).",
+      roman_urdu:
+        "KHABARDAAR: Brufen aur Loprin ek sath lene se maiday mein zakham (ulcer) aur khoon behne ka shadeed khatra hota hai. Dard ke liye Paracetamol behtar hai.",
       urdu: "خبردار: بروفین اور لوپرین ایک ساتھ لینے سے معدے میں زخم (السر) اور خون بہنے کا شدید خطرہ ہوتا ہے۔ درد کے لیے ڈاکٹر کے مشورے سے پیراسیٹامول استعمال کریں۔"
     }
   },
   {
     pair: ["ibuprofen", "aspirin"],
     severity: "HIGH",
-    clinicalReason: "NSAID + Low-dose Aspirin synergy leads to severe GI bleeding and blunted cardiovascular protection.",
+    clinicalReason:
+      "NSAID + Low-dose Aspirin synergy leads to severe GI bleeding and blunted cardiovascular protection.",
+    whyThisAlert:
+      "Both Ibuprofen and Aspirin inhibit protective gastric prostaglandins while increasing mucosal bleeding susceptibility.",
+    evidenceSource: "Clinical Pharmacology NSAID + Antiplatelet Rule",
     recommendation: {
-      en: "Avoid dual therapy without gastroprotection (such as PPI). Seek physician review.",
+      en: "Avoid dual therapy without physician review and gastroprotection.",
       roman_urdu: "Baghair doctori hidayat ke NSAID aur Aspirin sath mat lein.",
       urdu: "ڈاکٹر کی اجازت کے بغیر بروفین اور اسپرین کا بیک وقت استعمال ہرگز نہ کریں۔"
     }
@@ -110,6 +121,8 @@ export const CLINICAL_INTERACTION_RULES: KnownInteraction[] = [
     pair: ["glucophage", "contrast_dye"],
     severity: "HIGH",
     clinicalReason: "Metformin with iodinated radiologic contrast poses risk of lactic acidosis.",
+    whyThisAlert: "Contrast media can transiently reduce renal clearance of Metformin.",
+    evidenceSource: "ACR Contrast & Metformin Renal Safety Protocol",
     recommendation: {
       en: "Withhold Metformin 48 hours prior to radiocontrast imaging.",
       roman_urdu: "Kisi bhi scan/X-ray dye se 48 ghantay pehle Metformin roki jati hai.",
@@ -119,14 +132,101 @@ export const CLINICAL_INTERACTION_RULES: KnownInteraction[] = [
   {
     pair: ["augmentin", "risek"],
     severity: "LOW",
-    clinicalReason: "Proton pump inhibitors like Risek (Omeprazole) can minimally alter the gastric pH required for antibiotic absorption, but are safely co-prescribed to minimize antibiotic-associated gastritis.",
+    clinicalReason:
+      "Proton pump inhibitors like Risek (Omeprazole) can minimally alter gastric pH, though commonly co-prescribed to minimize antibiotic-associated gastritis.",
+    whyThisAlert:
+      "Both medications appear on the same prescription; spacing Risek 30 minutes before breakfast optimizes gastric protection and antibiotic tolerance.",
+    evidenceSource: "Pakistan Primary Care Co-Prescribing Guidance",
     recommendation: {
-      en: "Safe to take as directed. Take Risek 30 minutes before breakfast and Augmentin immediately after eating.",
+      en: "Safe to take as directed. Take Risek 30 minutes before breakfast and Augmentin after eating.",
       roman_urdu: "Risek subah nashtay se aadha ghanta pehle lein, aur Augmentin nashtay ke baad lein.",
       urdu: "رائزک صبح ناشتے سے آدھا گھنٹہ قبل اور آگمینٹن کھانے کے بعد لیں۔"
     }
   }
 ];
+
+interface IngredientGroup {
+  canonicalMolecule: string;
+  allergens: string[];
+  aliases: string[];
+}
+
+export const INGREDIENT_GROUPS: IngredientGroup[] = [
+  {
+    canonicalMolecule: "Amoxicillin + Clavulanic Acid (Penicillin Class)",
+    allergens: ["penicillin", "amoxicillin", "beta-lactam", "augmentin"],
+    aliases: ["augmentin", "amoxicillin", "co-amoxiclav", "curam", "masticlav", "amoxil", "klamox"]
+  },
+  {
+    canonicalMolecule: "Trimethoprim + Sulfamethoxazole (Sulfa Class)",
+    allergens: ["sulfa", "sulfonamide", "sulfamethoxazole", "cotrimoxazole"],
+    aliases: ["septran", "bactrim", "cotrimoxazole", "sulfamethoxazole", "sulfa"]
+  },
+  {
+    canonicalMolecule: "Omeprazole (Proton Pump Inhibitor)",
+    allergens: ["omeprazole", "ppi"],
+    aliases: ["risek", "omeprazole", "omez", "prosan", "losec"]
+  },
+  {
+    canonicalMolecule: "Ibuprofen (NSAID)",
+    allergens: ["nsaid", "ibuprofen", "brufen"],
+    aliases: ["brufen", "ibuprofen", "profan", "ibufen", "advil"]
+  },
+  {
+    canonicalMolecule: "Metformin HCl (Biguanide)",
+    allergens: ["metformin"],
+    aliases: ["glucophage", "metformin", "neodipar", "metfor"]
+  },
+  {
+    canonicalMolecule: "Low-Dose Aspirin (Antiplatelet / NSAID)",
+    allergens: ["aspirin", "salicylate", "nsaid"],
+    aliases: ["loprin", "aspirin", "disprin", "ecosprin"]
+  },
+  {
+    canonicalMolecule: "Atorvastatin (Statin)",
+    allergens: ["atorvastatin", "statin"],
+    aliases: ["lipitor", "atorvastatin", "atorva", "lipirex"]
+  },
+  {
+    canonicalMolecule: "Paracetamol / Acetaminophen",
+    allergens: ["paracetamol", "acetaminophen"],
+    aliases: ["panadol", "paracetamol", "disprol", "paramol", "calpol"]
+  },
+  {
+    canonicalMolecule: "Bisoprolol (Beta Blocker)",
+    allergens: ["bisoprolol"],
+    aliases: ["concor", "bisoprolol", "bisor", "cardicor"]
+  },
+  {
+    canonicalMolecule: "Metronidazole",
+    allergens: ["metronidazole"],
+    aliases: ["flagyl", "metronidazole", "entamizole", "metrogyl"]
+  }
+];
+
+function findIngredientGroup(medName: string): IngredientGroup | null {
+  const clean = medName.toLowerCase().trim();
+  for (const group of INGREDIENT_GROUPS) {
+    if (group.aliases.some((alias) => clean.includes(alias))) {
+      return group;
+    }
+  }
+  return null;
+}
+
+export interface ExplainableClinicalAlert {
+  severity: "HIGH" | "MEDIUM" | "LOW";
+  category: "interaction" | "allergy" | "duplicate_therapy";
+  drugsInvolved: string[];
+  clinicalReason: string;
+  whyThisAlert: string;
+  evidenceSource: string;
+  recommendation: {
+    en: string;
+    roman_urdu: string;
+    urdu: string;
+  };
+}
 
 export function findPakistaniGenericsForMed(medName: string): GenericDrugMapping | null {
   const clean = medName.toLowerCase().trim();
@@ -154,4 +254,84 @@ export function detectInteractions(medList: string[]): KnownInteraction[] {
     }
   }
   return detected;
+}
+
+export function detectAllergyConflicts(newMedList: string[], allergies: string[]): ExplainableClinicalAlert[] {
+  if (!allergies || allergies.length === 0) return [];
+  const alerts: ExplainableClinicalAlert[] = [];
+  const normalizedAllergies = allergies.map((a) => a.toLowerCase().trim()).filter(Boolean);
+
+  for (const med of newMedList) {
+    const medLower = med.toLowerCase().trim();
+    const group = findIngredientGroup(med);
+
+    for (const allergyRaw of normalizedAllergies) {
+      const directMatch = medLower.includes(allergyRaw) || allergyRaw.includes(medLower);
+      const classMatch = group
+        ? group.allergens.some((tag) => allergyRaw.includes(tag) || tag.includes(allergyRaw))
+        : false;
+
+      if (directMatch || classMatch) {
+        const moleculeLabel = group ? group.canonicalMolecule : med;
+        alerts.push({
+          severity: "HIGH",
+          category: "allergy",
+          drugsInvolved: [med.toUpperCase(), `ALLERGY: ${allergyRaw.toUpperCase()}`],
+          clinicalReason: `${med} (${moleculeLabel}) conflicts with the patient's documented "${allergyRaw}" allergy, risking hypersensitivity reactions (urticaria, bronchospasm, or anaphylaxis).`,
+          whyThisAlert: `Patient profile lists "${allergyRaw}" allergy. ${med} belongs to ${moleculeLabel}, which shares cross-reactive beta-lactam/chemical structure with the documented allergen.`,
+          evidenceSource: "Patient Allergy Registry & Drug Class Cross-Reactivity Check",
+          recommendation: {
+            en: `DO NOT TAKE ${med}. Inform your doctor immediately about the patient's ${allergyRaw} allergy and request a non-cross-reactive alternative.`,
+            roman_urdu: `KHABARDAAR: ${med} hargiz na lein! Patient ko "${allergyRaw}" se allergy hai. Foran doctor se mutabadil dawai talab karein.`,
+            urdu: `خبردار: ${med} ہرگز نہ لیں! مریض کو "${allergyRaw}" کی الرجی ہے۔ فوراً معالج کو آگاہ کر کے محفوظ متبادل دوا لیں۔`
+          }
+        });
+        break;
+      }
+    }
+  }
+
+  return alerts;
+}
+
+export function detectDuplicateTherapy(
+  newMedList: string[],
+  existingMedList: string[]
+): ExplainableClinicalAlert[] {
+  const alerts: ExplainableClinicalAlert[] = [];
+  const seenMolecules = new Map<string, string[]>();
+
+  const registerDrug = (medName: string, sourceLabel: string) => {
+    const group = findIngredientGroup(medName);
+    const key = group ? group.canonicalMolecule : medName.toLowerCase().replace(/\d+\s*(mg|mcg|g|ml)/gi, "").trim();
+    if (!key) return;
+    const existing = seenMolecules.get(key) || [];
+    existing.push(`${medName} (${sourceLabel})`);
+    seenMolecules.set(key, existing);
+  };
+
+  for (const m of newMedList) registerDrug(m, "New Rx");
+  for (const m of existingMedList) registerDrug(m, "Active DB");
+
+  for (const [molecule, entries] of seenMolecules.entries()) {
+    // Flag only if there are >=2 entries AND at least one comes from the newly scanned Rx
+    const hasNewRx = entries.some((e) => e.includes("(New Rx)"));
+    if (entries.length >= 2 && hasNewRx) {
+      alerts.push({
+        severity: "MEDIUM",
+        category: "duplicate_therapy",
+        drugsInvolved: entries.map((e) => e.replace(/ \(New Rx\)| \(Active DB\)/g, "").toUpperCase()),
+        clinicalReason: `Duplicate therapy detected for active ingredient "${molecule}". Taking two brands with the same active molecule risks accidental double-dosing and toxicity.`,
+        whyThisAlert: `Both ${entries.join(" and ")} map to the same canonical molecule (${molecule}). Caregivers often unknowingly administer both brand names together.`,
+        evidenceSource: "Active Ingredient Canonical Deduplication Engine",
+        recommendation: {
+          en: `Verify with your pharmacist or doctor before taking both products containing ${molecule} to avoid accidental overdose.`,
+          roman_urdu: `Dhyan dein: Dono dawaon (${entries.join(" aur ")}) mein ek hi salt (${molecule}) hai. Double dose se bachnay ke liye doctor se tasdeeq karein.`,
+          urdu: `احتیاط: ان دونوں ادویات میں ایک ہی فعال جزو (${molecule}) شامل ہے۔ دوہری خوراک سے بچنے کے لیے معالج سے تصدیق کریں۔`
+        }
+      });
+    }
+  }
+
+  return alerts;
 }

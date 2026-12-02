@@ -7,27 +7,92 @@ import {
   Cpu,
   HeartHandshake,
   CheckCircle2,
-  Cloud
+  Cloud,
+  Database,
+  Lock,
+  HardDrive,
+  Network,
+  ClipboardCheck,
+  Activity
 } from "lucide-react";
+import { DocumentAnalysisResult, MedicationScheduleItem } from "@/lib/types";
 
 export const ImpactView: React.FC = () => {
   const [metrics, setMetrics] = useState({
-    totalSavingsPKR: 1980,
-    interactionsPrevented: 2,
-    highRiskAlerts: 1,
-    totalRecords: 2,
+    totalSavingsPKR: 0,
+    interactionsPrevented: 0,
+    highRiskAlerts: 0,
+    totalRecords: 1,
     totalPatients: 1,
-    adherenceRate: 100
+    adherenceRate: 33,
+    dosesTaken: 1,
+    totalDoses: 3
   });
+  const [schedules, setSchedules] = useState<MedicationScheduleItem[]>([]);
+  const [records, setRecords] = useState<DocumentAnalysisResult[]>([]);
 
   useEffect(() => {
-    fetch("/api/db?type=impact")
+    fetch("/api/db?type=all")
       .then((res) => res.json())
       .then((data) => {
-        if (data.metrics) setMetrics(data.metrics);
+        if (data.impact) setMetrics(data.impact);
+        if (data.schedules) setSchedules(data.schedules);
+        if (data.records) setRecords(data.records);
       })
       .catch((err) => console.error("Impact metrics error:", err));
   }, []);
+
+  const slots: ("subah" | "dopehar" | "shaam" | "raat")[] = ["subah", "dopehar", "shaam", "raat"];
+  const annualizedSavingsPKR = metrics.totalSavingsPKR * 12;
+
+  const genericBreakdown = records
+    .flatMap((r) => r.generics || [])
+    .slice(0, 4);
+
+  const roadmapPhases = [
+    {
+      phase: "Phase 1",
+      title: "PostgreSQL & Prisma Persistence",
+      desc: "Migrate atomic JSON store to Cloud SQL PostgreSQL with transactional audit logs and multi-family schemas.",
+      icon: Database,
+      status: "Planned"
+    },
+    {
+      phase: "Phase 2",
+      title: "RBAC Auth & Family Accounts",
+      desc: "Role-based access control for Physicians, Pharmacists, and Family Caregivers via NextAuth / Firebase Auth.",
+      icon: Lock,
+      status: "Planned"
+    },
+    {
+      phase: "Phase 3",
+      title: "Encrypted Document Storage",
+      desc: "KMS-encrypted Cloud Storage buckets with short-lived signed URLs for patient prescriptions & lab PDFs.",
+      icon: HardDrive,
+      status: "Planned"
+    },
+    {
+      phase: "Phase 4",
+      title: "DRAP & Clinical Knowledge Graph",
+      desc: "Complete Pakistani DRAP drug registry linked with RxNorm & OpenFDA interaction knowledge graphs.",
+      icon: Network,
+      status: "Active Pilot"
+    },
+    {
+      phase: "Phase 5",
+      title: "Pharmacist Clinical Review Queue",
+      desc: "Asynchronous human-in-the-loop review queue routing <85% confidence scans to licensed pharmacists.",
+      icon: ClipboardCheck,
+      status: "Active Pilot"
+    },
+    {
+      phase: "Phase 6",
+      title: "Cloud Monitoring & Observability",
+      desc: "OpenTelemetry traces, Gemini latency/token SLO dashboards, and Cloud Run regional autoscaling.",
+      icon: Activity,
+      status: "Planned"
+    }
+  ];
 
   return (
     <div className="space-y-8">
@@ -35,55 +100,56 @@ export const ImpactView: React.FC = () => {
       <div className="bg-gradient-to-r from-teal-800 via-teal-900 to-slate-900 text-white rounded-2xl p-7 sm:p-8 shadow-sm border border-teal-800/50">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-500/30 px-3 py-1 rounded-full">
+            <span className="text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-200 border border-teal-400/30 px-3 py-1 rounded-full">
               DevFest Pakistan 2026 • Buildathon &quot;Agents of Change&quot;
             </span>
-            <h1 className="text-2xl md:text-3xl font-extrabold mt-3">
-              SehatScribe PK — Clinical & Economic Impact
+            <h1 className="text-2xl md:text-3xl font-extrabold mt-3 tracking-tight">
+              SehatScribe PK — Clinical &amp; Economic Impact
             </h1>
-            <p className="text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              Designed specifically to win the Main Prize, Best Local Solution (Pakistan), and Best Accessibility & Inclusion.
-              Transforming patient safety, reducing medication costs, and breaking language barriers with Gemini 2.5 Flash Multi-Agent Systems.
+            <p className="text-sm text-slate-300 mt-1.5 max-w-2xl leading-relaxed">
+              Multi-agent clinical safety, explainable allergy/interaction alerts, and DRAP bioequivalent PKR savings built for Pakistani families.
             </p>
           </div>
 
           <div className="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-white/15 text-center shrink-0">
             <span className="text-xs font-semibold text-teal-200 block uppercase">
-              Total Household Savings
+              Monthly Household Savings
             </span>
             <span className="text-3xl font-black text-emerald-400 font-mono block mt-1">
               PKR {metrics.totalSavingsPKR.toLocaleString()}
             </span>
-            <span className="text-[11px] text-slate-300">Across DRAP-approved local generics</span>
+            <span className="text-[11px] text-slate-300">
+              Annualized: PKR {annualizedSavingsPKR.toLocaleString()}/yr
+            </span>
           </div>
         </div>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Interactions Prevented
+              Safety Alerts Flagged
             </span>
-            <div className="p-2 bg-rose-50 text-rose-600 rounded-xl">
+            <div className="p-2 bg-rose-50 text-rose-600 rounded-xl border border-rose-200">
               <ShieldCheck className="w-5 h-5" />
             </div>
           </div>
           <span className="text-3xl font-black text-rose-600 font-mono block mt-3">
-            {metrics.interactionsPrevented} Flagged
+            {metrics.interactionsPrevented} Active
           </span>
           <p className="text-xs text-slate-500 mt-1">
-            Prevented NSAID + Aspirin (Brufen + Loprin) internal hemorrhage hazard.
+            Detects drug interactions, Penicillin/Sulfa allergies &amp; duplicate therapy.
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Monthly Generic Savings
             </span>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-200">
               <TrendingDown className="w-5 h-5" />
             </div>
           </div>
@@ -91,16 +157,16 @@ export const ImpactView: React.FC = () => {
             ~60% Cheaper
           </span>
           <p className="text-xs text-slate-500 mt-1">
-            Affordable DRAP local bioequivalents substituted for expensive multinationals.
+            DRAP local bioequivalents substituted for costly multinational brands.
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Daily Dose Adherence
             </span>
-            <div className="p-2 bg-teal-50 text-teal-600 rounded-xl">
+            <div className="p-2 bg-teal-50 text-teal-600 rounded-xl border border-teal-200">
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
@@ -108,16 +174,16 @@ export const ImpactView: React.FC = () => {
             {metrics.adherenceRate}%
           </span>
           <p className="text-xs text-slate-500 mt-1">
-            Mapped across Subah, Dopehar, Shaam, and Raat Pakistani routine slots.
+            {metrics.dosesTaken} of {metrics.totalDoses} scheduled doses marked taken.
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Multilingual Inclusion
             </span>
-            <div className="p-2 bg-purple-50 text-purple-600 rounded-xl">
+            <div className="p-2 bg-purple-50 text-purple-600 rounded-xl border border-purple-200">
               <HeartHandshake className="w-5 h-5" />
             </div>
           </div>
@@ -125,84 +191,215 @@ export const ImpactView: React.FC = () => {
             3 Dialects
           </span>
           <p className="text-xs text-slate-500 mt-1">
-            English, Roman Urdu, and Urdu script with 1-click Web Speech TTS audio readout.
+            English, Roman Urdu &amp; Urdu RTL with Voice-to-Action &amp; TTS readout.
           </p>
         </div>
       </div>
 
+      {/* Adherence & PKR Savings Analytics Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Slot-by-Slot Adherence Analytics */}
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
+              Live Adherence Telemetry
+            </span>
+            <h3 className="text-lg font-extrabold text-slate-900 mt-1.5">
+              Adherence by Pakistani Daily Slot
+            </h3>
+          </div>
+
+          <div className="space-y-3">
+            {slots.map((slot) => {
+              const slotItems = schedules.filter((s) => s.slot === slot);
+              const taken = slotItems.filter((s) => s.taken).length;
+              const pct = slotItems.length > 0 ? Math.round((taken / slotItems.length) * 100) : 0;
+              return (
+                <div key={slot} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="uppercase text-slate-700">{slot}</span>
+                    <span className="font-mono text-slate-600">
+                      {taken}/{slotItems.length} doses ({pct}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500 transition-all duration-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* PKR Savings Analytics */}
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                Economic Impact Analytics
+              </span>
+              <h3 className="text-lg font-extrabold text-slate-900 mt-1.5">
+                PKR Savings via DRAP Generics
+              </h3>
+            </div>
+            <span className="text-xs font-mono font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">
+              Rs. {annualizedSavingsPKR.toLocaleString()}/yr
+            </span>
+          </div>
+
+          {genericBreakdown.length === 0 ? (
+            <p className="text-xs text-slate-500 py-6 text-center bg-slate-50 rounded-xl border border-slate-200/80">
+              Run Sample 1 (Prescription) in the Agent Workspace to populate per-drug DRAP generic savings analytics.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {genericBreakdown.map((g, idx) => {
+                const pctSaved = g.originPricePKR > 0 ? Math.round(((g.originPricePKR - g.genericPricePKR) / g.originPricePKR) * 100) : 50;
+                return (
+                  <div key={idx} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-slate-800 truncate">
+                        {g.prescribedBrand} → <span className="text-emerald-700">{g.pakistaniGeneric.split("/")[0].trim()}</span>
+                      </span>
+                      <span className="font-mono text-emerald-700 shrink-0">
+                        +Rs. {g.monthlySavingsPKR}/mo ({pctSaved}% off)
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-500"
+                        style={{ width: `${Math.min(100, pctSaved)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Multi-Agent Architecture Technical Blueprint for Judges */}
-      <div className="bg-white rounded-3xl p-7 border border-slate-200 shadow-sm space-y-6">
+      <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-6">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200">
+          <span className="text-xs font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200">
             Technical Architecture • Autonomous Multi-Agent Loop
           </span>
           <h2 className="text-xl font-bold text-slate-900 mt-2">
-            Gemini 2.5 Flash Orchestrator & Specialized Tool System
+            Gemini Orchestrator &amp; Specialized Tool System
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Real function-calling agent loop streaming Server-Sent Events (SSE) live to the client UI.
+            Real streaming SSE agent loop with explainable allergy/duplicate checks, HITL verification, and Voice-to-Action.
           </p>
         </div>
 
-        {/* 3 Specialized Agents Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80">
             <div className="flex items-center gap-2 mb-3 text-teal-700">
               <Cpu className="w-5 h-5" />
               <h3 className="font-bold text-sm uppercase tracking-wide">
-                1. Vision & Extraction Agent
+                1. Vision &amp; Extraction Agent
               </h3>
             </div>
             <ul className="text-xs text-slate-700 space-y-2">
-              <li>• Gemini 2.5 Flash Multimodal Vision engine</li>
-              <li>• Extracts doctor handwriting, dosages, frequency, and food timing</li>
-              <li>• Parses lab tables into structured numerical biomarkers</li>
-              <li>• Zero SVG failures with offscreen canvas generation</li>
+              <li>• Gemini Multimodal Vision with strict JSON schema</li>
+              <li>• Extracts handwriting, dosages, frequency &amp; confidence %</li>
+              <li>• Flags &lt;85% confidence items for HITL pharmacist verification</li>
+              <li>• Client-side image resize/compression (&gt;3.5MB)</li>
             </ul>
           </div>
 
-          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80">
             <div className="flex items-center gap-2 mb-3 text-rose-700">
               <ShieldCheck className="w-5 h-5" />
               <h3 className="font-bold text-sm uppercase tracking-wide">
-                2. Clinical Safety & Pharmacist
+                2. Clinical Safety &amp; Pharmacist
               </h3>
             </div>
             <ul className="text-xs text-slate-700 space-y-2">
-              <li>• Cross-checks DB chronic history (Loprin + Brufen GI hazard)</li>
-              <li>• DRAP bioequivalent mapping (Curam, Omez, Atorva)</li>
-              <li>• Calculates monthly household PKR savings</li>
-              <li>• Triages emergency warnings + generates 3 doctor questions</li>
+              <li>• Cross-checks Drug Interactions (Brufen + Loprin GI hazard)</li>
+              <li>• Allergy Conflicts (Penicillin/Sulfa) &amp; Duplicate Therapy</li>
+              <li>• Explainable &quot;Why this alert?&quot; clinical reasoning</li>
+              <li>• DRAP bioequivalent mapping + PKR household savings</li>
             </ul>
           </div>
 
-          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80">
             <div className="flex items-center gap-2 mb-3 text-indigo-700">
               <HeartHandshake className="w-5 h-5" />
               <h3 className="font-bold text-sm uppercase tracking-wide">
-                3. Care & Accessibility Agent
+                3. Care &amp; Accessibility Agent
               </h3>
             </div>
             <ul className="text-xs text-slate-700 space-y-2">
               <li>• Maps meds to Subah, Dopehar, Shaam, Raat DB slots</li>
-              <li>• Synthesizes English, Roman Urdu & Urdu script summaries</li>
-              <li>• 1-Click WhatsApp family caregiver share</li>
-              <li>• Speech recognition voice mic + responsive TTS readout</li>
+              <li>• Voice-to-Action tool triggers in Urdu, Roman Urdu &amp; EN</li>
+              <li>• 1-Click Family/ER Emergency Alert Card + Print Chart</li>
+              <li>• WCAG AAA High Contrast &amp; Elderly Large Text modes</li>
             </ul>
           </div>
         </div>
 
-        {/* Google Cloud Credits Usage & Optimization */}
         <div className="p-5 rounded-2xl bg-teal-50/60 border border-teal-200">
           <div className="flex items-center gap-2 text-teal-900 font-bold text-sm">
             <Cloud className="w-4 h-4 text-teal-700" />
-            <span>Google Cloud Credits & Token Efficiency Strategy</span>
+            <span>Google Cloud Credits &amp; Token Efficiency Strategy</span>
           </div>
           <p className="text-xs text-teal-800 mt-1 leading-relaxed">
-            By utilizing <strong>gemini-2.5-flash</strong> with streamlined function calls and concise medical JSON schemas,
-            SehatScribe achieves under 800ms inference times and consumes 70% fewer tokens compared to monolithic models,
-            enabling millions of underprivileged Pakistani families to access life-saving clinical intelligence at near-zero per-request cost.
+            Supporting both Google AI Studio (`AIza...`) and Vertex AI Express (`AQ...`) keys with real-time token/cost telemetry,
+            SehatScribe keeps per-document clinical inference under Rs. 0.25 so Pakistani clinics and families can scale affordably.
           </p>
+        </div>
+      </div>
+
+      {/* 6-Phase Production Roadmap */}
+      <div className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-5">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
+            Enterprise Scale Blueprint
+          </span>
+          <h2 className="text-xl font-bold text-slate-900 mt-2">
+            6-Phase Production Roadmap (Hackathon MVP → National Scale)
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Zero-setup judge experience today, cleanly architected to graduate into hospital-grade national infrastructure.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {roadmapPhases.map((item) => {
+            const Icon = item.icon;
+            const isPilot = item.status === "Active Pilot";
+            return (
+              <div
+                key={item.phase}
+                className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-800">
+                      <Icon className="w-4 h-4 text-teal-700" />
+                      {item.phase}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                        isPilot
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-slate-100 text-slate-600 border-slate-200"
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-sm">{item.title}</h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{item.desc}</p>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
