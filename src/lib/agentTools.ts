@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { generateContentWithFallback, TokenUsageSummary } from "./gemini";
 import { SehatDatabase } from "./db";
 import {
@@ -129,7 +130,11 @@ export interface VisionExtractionResult {
   tokenUsage: TokenUsageSummary;
 }
 
-// 6 Autonomous Agent Tools
+const VISION_CACHE_TTL_MS = 15 * 60 * 1000;
+const VISION_CACHE_MAX = 12;
+const visionExtractionCache = new Map<string, { result: VisionExtractionResult; expiresAt: number }>();
+
+// 6 Autonomous Agent Tools (1 consolidated Gemini Vision call + deterministic local safety/schedule tools)
 export const AgentTools = {
   // Tool 1: Vision Extraction
   extract_medical_document: async (
@@ -137,75 +142,41 @@ export const AgentTools = {
     mimeType: string,
     onTrace?: (info: string) => void
   ): Promise<VisionExtractionResult> => {
-    // Clean base64 string
     const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, "");
+    const cacheKey = crypto.createHash("sha256").update(`${mimeType}:${cleanBase64}`).digest("hex");
+    const cached = visionExtractionCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return {
+        ...cached.result,
+        modelUsed: `${cached.result.modelUsed} (cached)`
+      };
+    }
 
-    const prompt = `
-You are the Vision & Document Extraction Agent of SehatScribe PK, an expert medical document parser tailored specifically for Pakistani handwritten doctor prescriptions and clinical lab reports (such as Chughtai Lab, Aga Khan Lab, Shaukat Khanum, IDC).
-
-Analyze the attached medical image carefully and output ONLY a strictly valid JSON object (no markdown quotes, no triple backticks, no explanatory text).
-
-JSON SCHEMA:
+    const prompt = `Parse this Pakistani handwritten prescription or lab report (Chughtai/AKU/IDC) into STRICT valid JSON only (no markdown):
 {
   "documentType": "prescription" | "lab_report",
-  "doctorOrLabInfo": {
-    "doctorName": "e.g. Dr. Kamran Ahmed, MBBS, FCPS",
-    "clinicOrLabName": "e.g. Clifton Medical Clinic / Chughtai Lab",
-    "specialty": "e.g. Consultant Physician / Internal Medicine",
-    "date": "YYYY-MM-DD or as written",
-    "city": "Karachi / Lahore / Islamabad etc"
-  },
-  "medicines": [
-    {
-      "id": "med-1",
-      "name": "Exact brand or generic name e.g. Augmentin / Risek / Brufen",
-      "strength": "e.g. 625mg / 40mg / 500mg",
-      "frequency": "e.g. BD (twice daily), OD (once daily), TDS (three times daily)",
-      "duration": "e.g. 5 days, 1 month",
-      "foodTiming": "before_food" | "after_food" | "with_food" | "anytime",
-      "slots": ["subah", "dopehar", "shaam", "raat"],
-      "confidence": 95,
-      "instructions": {
-        "en": "Clear English instructions e.g. Take 1 tablet twice daily after meals",
-        "roman_urdu": "Subah aur raat khanay ke baad 1 goli paani ke sath lein",
-        "urdu": "صبح اور شام کھانے کے بعد ایک گولی پانی کے ساتھ لیں۔"
-      }
-    }
-  ],
-  "biomarkers": [
-    {
-      "name": "e.g. HbA1c / Hemoglobin / Fasting Blood Sugar / ALT / Creatinine",
-      "value": 8.6,
-      "unit": "% / g/dL / mg/dL / U/L",
-      "normalMin": 4.0,
-      "normalMax": 5.7,
-      "status": "Normal" | "High" | "Low" | "Critical",
-      "interpretation": {
-        "en": "Clear medical interpretation in English",
-        "roman_urdu": "Roman Urdu explanation of this result",
-        "urdu": "اردو میں تشریح"
-      }
-    }
-  ],
-  "summary": {
-    "en": "Executive summary of the prescription/report for the patient in plain English",
-    "roman_urdu": "Roman Urdu summary explaining key points clearly",
-    "urdu": "اردو خلاصہ جو مریض یا تیماردار باآسانی سمجھ سکے"
-  }
+  "doctorOrLabInfo": { "doctorName": "", "clinicOrLabName": "", "specialty": "", "date": "YYYY-MM-DD", "city": "" },
+  "medicines": [{
+    "id": "med-1", "name": "", "strength": "", "frequency": "", "duration": "",
+    "foodTiming": "before_food" | "after_food" | "with_food" | "anytime",
+    "slots": ["subah"|"dopehar"|"shaam"|"raat"], "confidence": 0-100,
+    "instructions": { "en": "", "roman_urdu": "", "urdu": "" }
+  }],
+  "biomarkers": [{
+    "name": "", "value": 0, "unit": "", "normalMin": 0, "normalMax": 0,
+    "status": "Normal"|"High"|"Low"|"Critical",
+    "interpretation": { "en": "", "roman_urdu": "", "urdu": "" }
+  }],
+  "summary": { "en": "", "roman_urdu": "", "urdu": "" }
 }
+Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "urdu", everyday Pakistani Roman Urdu for "roman_urdu".`;
 
-CRITICAL RULES:
-- If handwritten prescription, extract every medication with correct dosage and food timing (e.g. Risek is typically taken OD before breakfast, Brufen TDS after meals).
-- Set realistic confidence (0-100) for each medicine based on handwriting clarity; if illegible or ambiguous, score below 80 so a human caregiver can verify.
-- If lab report, extract all biomarker numerical values, units, reference intervals, and assess status (High/Low/Critical/Normal).
-- Ensure output is 100% valid parseable JSON.
-`;
-
-    if (onTrace) onTrace("Calling Gemini Vision API with multimodal payload...");
+    if (onTrace) onTrace("Calling consolidated Gemini Vision API with multimodal payload...");
 
     const { response, modelUsed, tokenUsage } = await generateContentWithFallback({
       config: {
-        responseMimeType: "application/json"
+        responseMimeType: "application/json",
+        maxOutputTokens: 1600
       },
       contents: [
         {
@@ -224,11 +195,22 @@ CRITICAL RULES:
     });
 
     const parsed = safeParseGeminiJson(response.text || "");
-    return {
+    const extracted: VisionExtractionResult = {
       document: normalizeExtractedDocument(parsed),
       modelUsed,
       tokenUsage
     };
+
+    if (visionExtractionCache.size >= VISION_CACHE_MAX) {
+      const oldestKey = visionExtractionCache.keys().next().value;
+      if (oldestKey) visionExtractionCache.delete(oldestKey);
+    }
+    visionExtractionCache.set(cacheKey, {
+      result: extracted,
+      expiresAt: Date.now() + VISION_CACHE_TTL_MS
+    });
+
+    return extracted;
   },
 
   // Tool 2: Check Drug Interactions, Allergy Conflicts & Duplicate Therapy

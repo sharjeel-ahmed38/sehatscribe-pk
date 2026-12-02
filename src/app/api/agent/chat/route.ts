@@ -229,36 +229,34 @@ export async function POST(req: NextRequest) {
     const chronic = patient?.chronicConditions.join(", ") || "None";
     const allergies = patient?.allergies.join(", ") || "None";
 
-    const systemPrompt = `
-You are the Conversational Follow-Up Clinical Agent of "SehatScribe PK", speaking to a patient or caregiver in Pakistan.
-Target Language: ${lang} (en = English, roman_urdu = Roman Urdu, urdu = Urdu Script).
+    // Compact document context to minimize Free Tier prompt tokens
+    const compactContext = documentContext
+      ? {
+          medicines: (documentContext.medicines || []).map((m) => `${m.name} ${m.strength || ""}`.trim()),
+          interactions: ((documentContext as { interactions?: { severity: string; drugsInvolved: string[] }[] }).interactions || []).map(
+            (i) => `${i.severity}:${i.drugsInvolved.join("+")}`
+          ),
+          biomarkers: ((documentContext as { biomarkers?: { name: string; value: unknown; status: string }[] }).biomarkers || []).map(
+            (b) => `${b.name}=${b.value}(${b.status})`
+          )
+        }
+      : null;
 
-PATIENT CLINICAL PROFILE:
-- Patient Name: ${patient?.name || "Patient"}
-- Age & Gender: ${patient?.age || "64"}y, ${patient?.gender || "female"}
-- Chronic Conditions: ${chronic}
-- Allergies: ${allergies}
-- Currently Active Medications: ${existingMeds}
-
-DOCUMENT CONTEXT (Current analyzed prescription or lab report):
-${documentContext ? JSON.stringify(documentContext, null, 2) : "No specific document attached."}
-
-INSTRUCTIONS:
-1. Provide warm, medically sound, empathetic, and culturally tuned answers.
-2. If answering in Roman Urdu, use simple everyday Pakistani conversational Urdu (e.g., "Aap yeh dawai khanay ke foran baad paani ke sath lein...", "Khali pait har giz na lein...").
-3. If answering in Urdu, write elegant, easy-to-read Urdu Nastaliq style phrasing.
-4. If answering in English, keep it crisp, direct, and free of medical jargon.
-5. Emphasize patient safety: never contradict critical safety alerts (e.g. Brufen + Loprin bleeding hazard).
-6. Keep response concise (under 150 words) so it is clear and quick to read or listen to via Text-to-Speech.
-`;
+    const systemPrompt = `SehatScribe PK clinical assistant. Language=${lang} (en|roman_urdu|urdu).
+Patient: ${patient?.name || "Ammi (Salma Bibi)"}, ${patient?.age || 64}y, Chronic: ${chronic}, Allergies: ${allergies}, Active Meds: ${existingMeds}.
+Doc Context: ${compactContext ? JSON.stringify(compactContext) : "None"}.
+Keep reply warm, safe, accurate, under 120 words, and never contradict high-risk allergy/interaction alerts.`;
 
     let replyText = "";
     try {
       const { response } = await generateContentWithFallback({
+        config: {
+          maxOutputTokens: 350
+        },
         contents: [
           {
             role: "user",
-            parts: [{ text: `${systemPrompt}\n\nUSER QUESTION: ${message.trim()}` }]
+            parts: [{ text: `${systemPrompt}\n\nQuestion: ${message.trim()}` }]
           }
         ]
       });
