@@ -1,17 +1,14 @@
 import { GoogleGenAI, GenerateContentParameters, GenerateContentResponse } from "@google/genai";
 
 /**
- * Creates a GoogleGenAI client supporting both standard Gemini API keys (AIza...)
- * and Vertex AI Express API keys (AQ...).
+ * Creates a GoogleGenAI client.
+ * Modern Gemini / AI Studio keys (both AIza... and AQ...) authenticate against
+ * the standard Gemini API endpoint when initialized with `{ apiKey }`.
  */
 export function createGeminiClient(explicitApiKey?: string): GoogleGenAI | null {
   const apiKey = (explicitApiKey ?? process.env.GEMINI_API_KEY)?.trim();
   if (!apiKey) {
     return null;
-  }
-
-  if (apiKey.startsWith("AQ.")) {
-    return new GoogleGenAI({ vertexai: true, apiKey });
   }
 
   return new GoogleGenAI({ apiKey });
@@ -36,24 +33,65 @@ export function calculateGeminiCost(promptTokens: number, outputTokens: number):
   };
 }
 
+interface TargetAttemptError {
+  target: string;
+  status: string;
+  message: string;
+}
+
+class GeminiAggregateError extends Error {
+  attempts: TargetAttemptError[];
+
+  constructor(message: string, attempts: TargetAttemptError[]) {
+    super(message);
+    this.name = "GeminiAggregateError";
+    this.attempts = attempts;
+  }
+}
+
+function extractHttpStatus(err: unknown): string {
+  if (typeof err === "object" && err !== null && "status" in err) {
+    const s = (err as { status?: unknown }).status;
+    if (typeof s === "number" || typeof s === "string") return String(s);
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  const codeMatch = msg.match(/"code":\s*(\d{3})/);
+  if (codeMatch) return codeMatch[1];
+  if (msg.startsWith("Timeout after")) return "TIMEOUT";
+  return "UNKNOWN";
+}
+
 export function formatActionableGeminiError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes("GEMINI_API_KEY is not configured")) {
-    return "GEMINI_API_KEY is missing in .env.local. Add a valid AIza... or Vertex AI AQ... key to run live Gemini inference.";
+    return "GEMINI_API_KEY is missing in .env.local. Add a valid Gemini API key to run live inference.";
   }
-  if (raw.includes("SERVICE_DISABLED") || raw.includes("aiplatform.googleapis.com")) {
-    return "Your AQ. Vertex AI Express key's GCP project does not have Vertex AI (aiplatform.googleapis.com) enabled, and AI Studio fallback models hit quota/capacity limits. Enable Vertex AI in Google Cloud Console or use an AIza... Gemini API key.";
+
+  if (err instanceof GeminiAggregateError && err.attempts.length > 0) {
+    const all429 = err.attempts.every(
+      (a) => a.status === "429" || a.message.includes("RESOURCE_EXHAUSTED")
+    );
+    const details = err.attempts
+      .map((a) => `${a.target} [${a.status}]: ${a.message.slice(0, 140)}`)
+      .join(" | ");
+
+    if (all429) {
+      return `Gemini quota exhausted across all fallback models (${err.attempts.map((a) => a.target).join(", ")}). Details: ${details}`;
+    }
+
+    return `Gemini request failed across targets — ${details}`;
   }
+
   if (raw.includes("429") || raw.includes("RESOURCE_EXHAUSTED")) {
-    return "Gemini Free Tier quota exhausted across fallback models (gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.0-flash-lite). Wait for quota reset or use a billed key in .env.local.";
+    return `Gemini API quota/rate limit (429 RESOURCE_EXHAUSTED): ${raw.slice(0, 260)}`;
   }
   if (raw.includes("503") || raw.includes("UNAVAILABLE")) {
-    return "Gemini model endpoints are temporarily overloaded (503 UNAVAILABLE). Please retry in a few seconds.";
+    return `Gemini model temporarily overloaded (503 UNAVAILABLE): ${raw.slice(0, 240)}`;
   }
   if (raw.includes("401") || raw.includes("403") || raw.includes("API_KEY_INVALID")) {
-    return "Gemini API authentication failed (401/403). Verify GEMINI_API_KEY in .env.local.";
+    return `Gemini API permission/auth error: ${raw.slice(0, 260)}`;
   }
-  return `Gemini API error: ${raw.slice(0, 220)}`;
+  return `Gemini API error: ${raw.slice(0, 280)}`;
 }
 
 interface CandidateTarget {
@@ -66,7 +104,7 @@ interface CandidateTarget {
 
 const workingTargetCache = new Map<string, string>();
 const disabledTargetCache = new Map<string, Set<string>>();
-const REQUEST_TIMEOUT_MS = 10000;
+const REQUEST_TIMEOUT_MS = 20000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -102,8 +140,8 @@ function isModelRetiredError(err: unknown): boolean {
 
 /**
  * Runs generateContent using a single consolidated Gemini call with automatic
- * Free-Tier fallback: gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-2.0-flash-lite
- * (plus newer Flash models if older aliases are retired on a given key).
+ * fallback across Standard Gemini API targets (works for both AIza... and AQ... keys)
+ * and optional Vertex AI Express fallback for AQ... keys when Vertex AI is enabled.
  */
 export async function generateContentWithFallback(
   params: Omit<GenerateContentParameters, "model">,
@@ -115,27 +153,28 @@ export async function generateContentWithFallback(
   }
 
   const disabled = disabledTargetCache.get(apiKey) || new Set<string>();
-  const allTargets: CandidateTarget[] = [];
   const studioClient = new GoogleGenAI({ apiKey });
+
+  const allTargets: CandidateTarget[] = [
+    { label: "studio:gemini-2.5-flash", modelDisplay: "gemini-2.5-flash", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash" },
+    { label: "studio:gemini-3.5-flash-lite", modelDisplay: "gemini-3.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-3.5-flash-lite" },
+    { label: "studio:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash-lite" },
+    { label: "studio:gemini-3.5-flash", modelDisplay: "gemini-3.5-flash", endpointGroup: "studio", client: studioClient, model: "gemini-3.5-flash" },
+    { label: "studio:gemini-3.8-flash", modelDisplay: "gemini-3.8-flash", endpointGroup: "studio", client: studioClient, model: "gemini-3.8-flash" },
+    { label: "studio:gemini-2.0-flash-lite", modelDisplay: "gemini-2.0-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.0-flash-lite" }
+  ];
 
   if (apiKey.startsWith("AQ.")) {
     const vertexClient = new GoogleGenAI({ vertexai: true, apiKey });
     allTargets.push(
       { label: "vertex:gemini-2.5-flash", modelDisplay: "gemini-2.5-flash (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.5-flash" },
-      { label: "vertex:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.5-flash-lite" },
-      { label: "vertex:gemini-2.0-flash-lite", modelDisplay: "gemini-2.0-flash-lite (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.0-flash-lite" }
+      { label: "vertex:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.5-flash-lite" }
     );
   }
 
-  allTargets.push(
-    { label: "studio:gemini-2.5-flash", modelDisplay: "gemini-2.5-flash", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash" },
-    { label: "studio:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash-lite" },
-    { label: "studio:gemini-2.0-flash-lite", modelDisplay: "gemini-2.0-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.0-flash-lite" },
-    { label: "studio:gemini-3.8-flash", modelDisplay: "gemini-3.8-flash", endpointGroup: "studio", client: studioClient, model: "gemini-3.8-flash" },
-    { label: "studio:gemini-4-hydrogen", modelDisplay: "gemini-4-hydrogen", endpointGroup: "studio", client: studioClient, model: "gemini-4-hydrogen" }
+  const targets = allTargets.filter(
+    (t) => !disabled.has(t.label) && !disabled.has(`group:${t.endpointGroup}`)
   );
-
-  const targets = allTargets.filter((t) => !disabled.has(t.label) && !disabled.has(`group:${t.endpointGroup}`));
 
   // Prefer previously verified working target for this key first
   const cachedLabel = workingTargetCache.get(apiKey);
@@ -143,7 +182,8 @@ export async function generateContentWithFallback(
     targets.sort((a, b) => (a.label === cachedLabel ? -1 : b.label === cachedLabel ? 1 : 0));
   }
 
-  let lastError: unknown;
+  const attempts: TargetAttemptError[] = [];
+
   for (const target of targets) {
     if (disabled.has(`group:${target.endpointGroup}`)) continue;
     try {
@@ -166,7 +206,6 @@ export async function generateContentWithFallback(
         tokenUsage: { promptTokens, outputTokens, totalTokens }
       };
     } catch (err) {
-      lastError = err;
       if (workingTargetCache.get(apiKey) === target.label) {
         workingTargetCache.delete(apiKey);
       }
@@ -177,10 +216,25 @@ export async function generateContentWithFallback(
         disabled.add(target.label);
         disabledTargetCache.set(apiKey, disabled);
       }
-      const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`Gemini target ${target.label} failed (${msg.slice(0, 120)}), falling back immediately...`);
+
+      const status = extractHttpStatus(err);
+      const rawMessage = err instanceof Error ? err.message : String(err);
+      attempts.push({
+        target: target.label,
+        status,
+        message: rawMessage
+      });
+
+      console.error(
+        `[Gemini] Target ${target.label} failed with status=${status}: ${rawMessage}`
+      );
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error("All Gemini targets failed.");
+  throw new GeminiAggregateError(
+    `All ${attempts.length} Gemini targets failed: ${attempts
+      .map((a) => `${a.target}[${a.status}]`)
+      .join(", ")}`,
+    attempts
+  );
 }
