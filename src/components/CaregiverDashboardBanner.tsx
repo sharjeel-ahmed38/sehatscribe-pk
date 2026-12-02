@@ -7,10 +7,12 @@ import {
   Share2,
   ShieldAlert,
   Check,
-  Clock
+  Clock,
+  Printer
 } from "lucide-react";
 import { DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { openPrintableClinicalReport } from "@/lib/reportGenerator";
 
 interface CaregiverDashboardBannerProps {
   onOpenSchedule?: () => void;
@@ -104,6 +106,16 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
             {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
             <span>{copied ? "Care Plan Copied!" : "1-Click WhatsApp Care Plan"}</span>
           </button>
+          {records[0] && (
+            <button
+              type="button"
+              onClick={() => openPrintableClinicalReport(records[0], patient, schedules)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200 transition-colors"
+            >
+              <Printer className="w-4 h-4 text-teal-700" />
+              <span>Download Clinical Report</span>
+            </button>
+          )}
           {onOpenSchedule && (
             <button
               type="button"

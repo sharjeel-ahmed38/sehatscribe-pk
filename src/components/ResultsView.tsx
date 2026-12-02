@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   ShieldAlert,
   TrendingDown,
@@ -17,12 +17,22 @@ import {
   Coins,
   ChevronDown,
   ChevronUp,
-  GitCompare
+  GitCompare,
+  Gauge,
+  Download,
+  Printer,
+  FileText,
+  ShieldCheck
 } from "lucide-react";
-import { DocumentAnalysisResult } from "@/lib/types";
+import { DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "@/lib/types";
 import { TTSButton } from "./TTSButton";
 import { CaregiverEmergencyCard } from "./CaregiverEmergencyCard";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import {
+  downloadClinicalReportHtml,
+  downloadClinicalReportTxt,
+  openPrintableClinicalReport
+} from "@/lib/reportGenerator";
 
 interface ResultsViewProps {
   record: DocumentAnalysisResult;
@@ -38,18 +48,67 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [expandedAlertIdx, setExpandedAlertIdx] = useState<number | null>(0);
+  const [patientProfile, setPatientProfile] = useState<PatientProfile | null>(null);
+  const [patientSchedules, setPatientSchedules] = useState<MedicationScheduleItem[]>([]);
+
+  const medCardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    fetch(`/api/db?type=all&patientId=${activePatientId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const p = (d.patients || []).find((pt: PatientProfile) => pt.id === activePatientId) || d.patients?.[0];
+        if (p) setPatientProfile(p);
+        if (d.schedules) setPatientSchedules(d.schedules);
+      })
+      .catch(() => {
+        // Non-blocking enrichment for report exports
+      });
+  }, [activePatientId, record.id]);
 
   const isUrdu = language === "urdu";
   const isRoman = language === "roman_urdu";
 
   const redFlags = record.redFlags || [];
   const interactions = record.interactions || [];
+  const medicines = record.medicines || [];
+
+  // AI Confidence Dashboard metrics
+  const uncertainFields = medicines
+    .map((med, idx) => {
+      const conf = med.confidence ?? 95;
+      const reasons: string[] = [];
+      if (conf < 85) reasons.push(`Handwriting ${conf}% (<85%)`);
+      if (!med.strength || !med.strength.trim()) reasons.push("Unclear dosage");
+      if (!med.duration || med.duration.toLowerCase().includes("as prescribed")) {
+        reasons.push("Unspecified duration");
+      }
+      if (reasons.length === 0) return null;
+      return { idx, med, conf, reasons };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  const overallConfidence =
+    medicines.length > 0
+      ? Math.round(medicines.reduce((sum, m) => sum + (m.confidence ?? 95), 0) / medicines.length)
+      : 96;
+
+  const verifiedCount = Math.max(0, medicines.length - uncertainFields.length);
+  const isVerificationApproved = record.pharmacistReview?.status === "approved";
 
   const startEditing = (idx: number, name: string, strength: string) => {
     setEditingIndex(idx);
     setEditName(name);
     setEditStrength(strength);
     setEditError(null);
+  };
+
+  const jumpToUncertainMedicine = (idx: number, name: string, strength: string) => {
+    setActiveSubTab("clinical");
+    startEditing(idx, name, strength);
+    setTimeout(() => {
+      medCardRefs.current[idx]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
   };
 
   const submitMedicineVerification = async (idx: number) => {
@@ -105,7 +164,130 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
         </div>
       )}
 
-      {/* Safety Alerts Banner (Left-accented clinical alert card) */}
+      {/* AI Confidence Dashboard + Download Clinical Report Toolbar */}
+      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/80 shrink-0">
+              <Gauge className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-bold text-slate-900 text-base">Extraction Confidence Summary</h3>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
+                    isVerificationApproved
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-amber-50 text-amber-800 border-amber-200"
+                  }`}
+                >
+                  {isVerificationApproved ? (
+                    <>
+                      <ShieldCheck className="w-3 h-3" /> Verification Completed
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="w-3 h-3" /> Verification Pending
+                    </>
+                  )}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                {record.documentType === "prescription"
+                  ? `${verifiedCount} verified medicine field(s) • ${uncertainFields.length} uncertain field(s) needing review`
+                  : `${record.biomarkers?.length || 0} structured lab biomarkers extracted`}
+              </p>
+            </div>
+          </div>
+
+          {/* Download Clinical Report Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            <button
+              type="button"
+              onClick={() => openPrintableClinicalReport(record, patientProfile, patientSchedules)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-bold shadow-xs transition-all"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Download Clinical Report (PDF)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadClinicalReportHtml(record, patientProfile, patientSchedules)}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 transition-colors"
+              title="Download standalone HTML report"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>.HTML</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadClinicalReportTxt(record, patientProfile, patientSchedules)}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 transition-colors"
+              title="Download plain-text clinical report"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>.TXT</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Confidence Progress Bar & Verified/Uncertain Counters */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div className="md:col-span-6 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span className="text-slate-600">Overall Extraction Confidence</span>
+              <span className="font-mono text-slate-900">{overallConfidence}%</span>
+            </div>
+            <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  overallConfidence >= 85
+                    ? "bg-gradient-to-r from-teal-600 to-emerald-500"
+                    : "bg-gradient-to-r from-amber-500 to-orange-500"
+                }`}
+                style={{ width: `${overallConfidence}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-6 flex flex-wrap items-center gap-2 text-xs">
+            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+              Verified Fields: {verifiedCount}
+            </span>
+            <span
+              className={`px-3 py-1.5 rounded-xl border font-bold ${
+                uncertainFields.length > 0
+                  ? "bg-amber-50 text-amber-900 border-amber-300"
+                  : "bg-slate-50 text-slate-600 border-slate-200"
+              }`}
+            >
+              Uncertain (&lt;85%): {uncertainFields.length}
+            </span>
+          </div>
+        </div>
+
+        {/* Clickable Uncertain Fields Jump-To-Verify Pills */}
+        {uncertainFields.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-amber-800">Needs Verification (click to edit):</span>
+            {uncertainFields.map((item) => (
+              <button
+                key={`uncertain-${item.idx}`}
+                type="button"
+                onClick={() => jumpToUncertainMedicine(item.idx, item.med.name, item.med.strength)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold transition-colors"
+              >
+                <Pencil className="w-3 h-3 text-amber-700" />
+                <span>
+                  {item.med.name} ({item.reasons.join(", ")})
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Safety Alerts Banner (Left-accented clinical alert card with Explainable AI) */}
       {(redFlags.length > 0 || interactions.length > 0) && (
         <div className="rounded-2xl p-5 bg-rose-50/70 border border-rose-200 border-s-4 border-s-rose-500 shadow-sm hover:shadow-md transition-all">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/80 pb-3.5 mb-4">
@@ -125,8 +307,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                   {isUrdu
                     ? "امی کی موجودہ ادویات (لوپرین) اور نئے نسخے کے مابین جانچ کی گئی ہے۔"
                     : isRoman
-                    ? "Ammi ki pehle se mojood adwiyat (Loprin 75mg) ke sath cross-check kiya gaya hai."
-                    : "Cross-checked against Ammi's active DB medications (Loprin 75mg & Glucophage 500mg)."}
+                    ? "Ammi ki pehle se mojood adwiyat (Loprin 75mg) aur allergies ke sath cross-check kiya gaya hai."
+                    : "Cross-checked against Ammi's active DB medications & documented allergies."}
                 </p>
               </div>
             </div>
@@ -279,7 +461,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
             }`}
           >
             {record.documentType === "prescription"
-              ? `Extracted Medicines (${record.medicines?.length || 0})`
+              ? `Extracted Medicines (${medicines.length})`
               : `Lab Biomarkers (${record.biomarkers?.length || 0})`}
           </button>
 
@@ -313,9 +495,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
       {/* SUB-VIEW 1: Structured Medicine Cards or Gradient Lab Biomarker Bars */}
       {activeSubTab === "clinical" && (
         <div className="space-y-4">
-          {record.documentType === "prescription" && record.medicines && (
+          {record.documentType === "prescription" && medicines.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {record.medicines.map((med, idx) => {
+              {medicines.map((med, idx) => {
                 const confidence = med.confidence ?? 95;
                 const isLowConfidence = confidence < 85;
                 const isEditing = editingIndex === idx;
@@ -324,6 +506,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                 return (
                   <div
                     key={med.id || idx}
+                    ref={(el) => {
+                      medCardRefs.current[idx] = el;
+                    }}
                     className={`bg-white rounded-2xl p-5 border shadow-sm hover:shadow-md transition-all flex flex-col justify-between ${
                       isLowConfidence
                         ? "border-amber-300 ring-2 ring-amber-200/60"
@@ -517,7 +702,6 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                 const isHigh = bio.status === "High" || isCrit;
                 const isLow = bio.status === "Low";
 
-                // Position marker proportionally along Low (0-25%) -> Normal (25-75%) -> High (75-100%)
                 let markerPercent = 50;
                 if (!isNaN(numVal) && bio.normalMin !== undefined && bio.normalMax !== undefined && bio.normalMax > bio.normalMin) {
                   const span = bio.normalMax - bio.normalMin;
@@ -575,7 +759,6 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                       </div>
                     </div>
 
-                    {/* Visual Gradient Track: Sky/Blue Low -> Emerald Normal -> Rose High */}
                     <div className="mt-4 mb-2">
                       <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-rose-500 shadow-inner">
                         <div

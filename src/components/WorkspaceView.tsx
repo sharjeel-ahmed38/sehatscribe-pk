@@ -281,7 +281,12 @@ export const WorkspaceView: React.FC = () => {
               </div>
             )}
 
-            <AgentTracePanel traces={traces} isAnalyzing={isAnalyzing} telemetry={telemetry} />
+            <AgentTracePanel
+              traces={traces}
+              isAnalyzing={isAnalyzing}
+              telemetry={telemetry}
+              record={latestResult}
+            />
           </div>
 
           {/* Right 7 Columns: Clinical Alerts, Results, Caregiver Card, Follow-Up Chat */}

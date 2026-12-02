@@ -10,17 +10,25 @@ import {
   Cpu,
   AlertOctagon,
   Gauge,
-  Coins
+  Coins,
+  ShieldCheck,
+  AlertTriangle
 } from "lucide-react";
-import { AgentStepTrace, TelemetryInfo } from "@/lib/types";
+import { AgentStepTrace, DocumentAnalysisResult, TelemetryInfo } from "@/lib/types";
 
 interface AgentTracePanelProps {
   traces: AgentStepTrace[];
   isAnalyzing: boolean;
   telemetry?: TelemetryInfo | null;
+  record?: DocumentAnalysisResult | null;
 }
 
-export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnalyzing, telemetry }) => {
+export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
+  traces,
+  isAnalyzing,
+  telemetry,
+  record
+}) => {
   const [expandedTraceId, setExpandedTraceId] = useState<string | null>(null);
 
   if (traces.length === 0 && !isAnalyzing) {
@@ -32,12 +40,101 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
   };
 
   const visionTrace = traces.find((t) => t.id === "step-1-vision");
+  const safetyTrace = traces.find((t) => t.id === "step-2-safety");
+  const redFlagTrace = traces.find((t) => t.id === "step-4-redflags");
+  const summaryTrace = traces.find((t) => t.id === "step-6-summary");
+
   const activeModelLabel = telemetry?.modelUsed || visionTrace?.modelUsed || "Gemini Multimodal";
   const doneCount = traces.filter((t) => t.status === "done").length;
 
+  // 6-Stage Clinical Transparency Checklist derived directly from live SSE traces & record
+  const isApproved = record?.pharmacistReview?.status === "approved";
+  const hasUncertainMeds = (record?.medicines || []).some((m) => (m.confidence ?? 95) < 85);
+  const hasAlerts = (record?.interactions?.length || 0) > 0;
+  const verificationDone = Boolean(record && isApproved);
+  const verificationPending = Boolean(record && !isApproved && (hasUncertainMeds || hasAlerts));
+
+  const clinicalChecklist: {
+    step: number;
+    label: string;
+    status: "queued" | "running" | "done" | "pending_review" | "error";
+    detail?: string;
+  }[] = [
+    {
+      step: 1,
+      label: "Prescription image received",
+      status: traces.length > 0 || isAnalyzing ? "done" : "queued"
+    },
+    {
+      step: 2,
+      label: "OCR completed",
+      status:
+        visionTrace?.status === "error"
+          ? "error"
+          : visionTrace?.status === "done"
+          ? "done"
+          : visionTrace?.status === "running"
+          ? "running"
+          : "queued",
+      detail: visionTrace?.durationMs ? `${visionTrace.durationMs}ms` : undefined
+    },
+    {
+      step: 3,
+      label: "Medicine extraction completed",
+      status:
+        visionTrace?.status === "error"
+          ? "error"
+          : visionTrace?.status === "done"
+          ? "done"
+          : "queued",
+      detail: record
+        ? `${record.medicines?.length || record.biomarkers?.length || 0} items`
+        : undefined
+    },
+    {
+      step: 4,
+      label: "Historical comparison completed",
+      status:
+        safetyTrace?.status === "done"
+          ? "done"
+          : safetyTrace?.status === "running"
+          ? "running"
+          : "queued",
+      detail: record?.prescriptionDiff ? `${record.prescriptionDiff.length} diffed` : undefined
+    },
+    {
+      step: 5,
+      label: "Allergy & interaction checks completed",
+      status:
+        safetyTrace?.status === "done" && redFlagTrace?.status === "done"
+          ? "done"
+          : safetyTrace?.status === "running" || redFlagTrace?.status === "running"
+          ? "running"
+          : "queued",
+      detail: record ? `${record.interactions?.length || 0} alerts` : undefined
+    },
+    {
+      step: 6,
+      label: verificationDone
+        ? "Verification Completed"
+        : verificationPending
+        ? "Verification Pending"
+        : summaryTrace?.status === "done"
+        ? "Verification Completed"
+        : "Verification Pending",
+      status: verificationDone
+        ? "done"
+        : verificationPending
+        ? "pending_review"
+        : summaryTrace?.status === "done"
+        ? "done"
+        : "queued"
+    }
+  ];
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden transition-all">
-      {/* Stepper Header */}
+      {/* Header */}
       <div className="px-5 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="p-2 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/80 shrink-0">
@@ -45,19 +142,21 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-bold text-slate-900 text-sm">Multi-Agent Pipeline</h3>
+              <h3 className="font-bold text-slate-900 text-sm">AI Processing Transparency Panel</h3>
               <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-teal-50 text-teal-800 border border-teal-200">
                 {activeModelLabel}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">Live tool execution &amp; trace inspector</p>
+            <p className="text-[11px] text-slate-500">
+              Live clinical pipeline stages, latency telemetry &amp; JSON tool traces
+            </p>
           </div>
         </div>
 
         {isAnalyzing && (
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200">
             <span className="w-2 h-2 rounded-full bg-teal-600 animate-ping" />
-            Running
+            Streaming
           </span>
         )}
       </div>
@@ -75,7 +174,7 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
               </strong>
             </span>
             <span>
-              Steps:{" "}
+              Tools:{" "}
               <strong className="text-white">
                 {telemetry ? `${telemetry.stepsCompleted}/${telemetry.totalSteps}` : `${doneCount}/6`}
               </strong>
@@ -97,7 +196,49 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
         </div>
       )}
 
-      {/* Vertical Timeline Stepper */}
+      {/* 6-Step Clinical Transparency Checklist */}
+      <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-slate-100 bg-slate-50/40">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {clinicalChecklist.map((item) => (
+            <div
+              key={item.step}
+              className={`px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                item.status === "done"
+                  ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
+                  : item.status === "pending_review"
+                  ? "bg-amber-50 border-amber-300 text-amber-900"
+                  : item.status === "running"
+                  ? "bg-teal-50 border-teal-300 text-teal-900"
+                  : item.status === "error"
+                  ? "bg-rose-50 border-rose-200 text-rose-900"
+                  : "bg-white border-slate-200 text-slate-500"
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {item.status === "done" ? (
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                ) : item.status === "pending_review" ? (
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                ) : item.status === "running" ? (
+                  <span className="w-2.5 h-2.5 rounded-full bg-teal-600 animate-ping shrink-0" />
+                ) : item.status === "error" ? (
+                  <AlertOctagon className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                ) : (
+                  <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                )}
+                <span className="font-semibold truncate">
+                  {item.step}. {item.label}
+                </span>
+              </div>
+              {item.detail && (
+                <span className="text-[10px] font-mono font-bold opacity-80 shrink-0">{item.detail}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Vertical Tool Execution Stepper with JSON Inspector */}
       <div className="p-4 sm:p-5">
         <div className="relative space-y-3">
           {traces.map((trace, index) => {
@@ -109,7 +250,6 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
 
             return (
               <div key={`${trace.id}-${index}`} className="relative flex items-start gap-3">
-                {/* Vertical connector line */}
                 {!isLast && (
                   <div
                     aria-hidden="true"
@@ -119,7 +259,6 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
                   />
                 )}
 
-                {/* Status Node */}
                 <div
                   className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 border ${
                     isError
@@ -145,7 +284,6 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
                   )}
                 </div>
 
-                {/* Step Body */}
                 <div
                   className={`flex-1 min-w-0 rounded-xl border transition-all ${
                     isError
@@ -197,7 +335,6 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({ traces, isAnal
                     </div>
                   </div>
 
-                  {/* Collapsible Dark-Code JSON Inspector */}
                   {isExpanded && (
                     <div className="px-3 pb-3 pt-2 border-t border-slate-200/80 bg-slate-950 rounded-b-xl text-xs font-mono">
                       <div className="flex items-center justify-between text-slate-400 mb-1.5 text-[11px]">

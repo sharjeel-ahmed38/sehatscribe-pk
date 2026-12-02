@@ -303,6 +303,9 @@ export async function POST(req: NextRequest) {
           totalSteps: 6
         };
 
+        const hasUncertainConfidence = (extractedDoc.medicines || []).some((m) => (m.confidence ?? 95) < 85);
+        const needsVerification = hasUncertainConfidence || detectedInteractions.length > 0;
+
         const finalRecord: DocumentAnalysisResult = {
           id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
           patientId,
@@ -326,7 +329,8 @@ export async function POST(req: NextRequest) {
           telemetry,
           prescriptionDiff,
           pharmacistReview: {
-            status: "pending_review"
+            status: needsVerification ? "pending_review" : "approved",
+            ...(needsVerification ? {} : { reviewedAt: new Date().toISOString(), reviewedBy: "Auto-Verified (High Confidence)" })
           }
         };
 

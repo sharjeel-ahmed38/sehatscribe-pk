@@ -9,15 +9,19 @@ import {
   Check,
   X,
   ClipboardList,
-  ShieldAlert
+  ShieldAlert,
+  Printer
 } from "lucide-react";
-import { ClinicalAuditLogEntry, DocumentAnalysisResult } from "@/lib/types";
+import { ClinicalAuditLogEntry, DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { openPrintableClinicalReport } from "@/lib/reportGenerator";
 
 export const PharmacistQueueView: React.FC = () => {
   const { activePatientId } = useAccessibility();
   const [records, setRecords] = useState<DocumentAnalysisResult[]>([]);
   const [auditLogs, setAuditLogs] = useState<ClinicalAuditLogEntry[]>([]);
+  const [patient, setPatient] = useState<PatientProfile | null>(null);
+  const [schedules, setSchedules] = useState<MedicationScheduleItem[]>([]);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editStrength, setEditStrength] = useState("");
@@ -30,6 +34,9 @@ export const PharmacistQueueView: React.FC = () => {
       .then((d) => {
         if (d.records) setRecords(d.records);
         if (d.auditLogs) setAuditLogs(d.auditLogs);
+        if (d.schedules) setSchedules(d.schedules);
+        const found = (d.patients || []).find((p: PatientProfile) => p.id === activePatientId) || d.patients?.[0];
+        if (found) setPatient(found);
       })
       .catch((err) => console.error("Pharmacist queue fetch error:", err));
   };
@@ -172,19 +179,30 @@ export const PharmacistQueueView: React.FC = () => {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isApproved || busyId === rec.id}
-                      onClick={() => handleApproveSignOff(rec.id)}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                        isApproved
-                          ? "bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default"
-                          : "bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white shadow-xs"
-                      }`}
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isApproved ? "Signed Off ✓" : busyId === rec.id ? "Signing..." : "Approve & Sign Off"}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openPrintableClinicalReport(rec, patient, schedules)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Download Clinical Report</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isApproved || busyId === rec.id}
+                        onClick={() => handleApproveSignOff(rec.id)}
+                        className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                          isApproved
+                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default"
+                            : "bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white shadow-xs"
+                        }`}
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{isApproved ? "Signed Off ✓" : busyId === rec.id ? "Signing..." : "Approve & Sign Off"}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Medicine Verification Rows */}
