@@ -42,10 +42,10 @@ export const TTSButton: React.FC<TTSButtonProps> = ({
     <button
       onClick={handleToggle}
       type="button"
-      className={`inline-flex items-center gap-1.5 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${
+      className={`inline-flex items-center gap-1.5 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950 ${
         isSpeaking
-          ? "bg-rose-100 text-rose-700 border border-rose-300 animate-pulse"
-          : "bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200"
+          ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-200 border border-rose-300 dark:border-rose-800/70 animate-pulse"
+          : "bg-teal-50 dark:bg-teal-950/70 hover:bg-teal-100 dark:hover:bg-teal-900/70 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800/70"
       } ${buttonSize} ${className}`}
       title={isSpeaking ? "Stop Speaking" : "Listen via voice"}
       aria-label={label}
@@ -57,7 +57,7 @@ export const TTSButton: React.FC<TTSButtonProps> = ({
         </>
       ) : (
         <>
-          <Volume2 className="w-4 h-4 text-teal-600" />
+          <Volume2 className="w-4 h-4 text-teal-600 dark:text-teal-300" />
           <span>{label}</span>
         </>
       )}

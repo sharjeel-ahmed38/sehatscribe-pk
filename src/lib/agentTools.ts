@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { generateContentWithFallback, TokenUsageSummary } from "./gemini";
 import { SehatDatabase } from "./db";
+import { validateExtractedDocument } from "./validation";
 import {
   findPakistaniGenericsForMed,
   detectInteractions,
@@ -228,8 +229,10 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
       category: "interaction",
       drugsInvolved: [item.pair[0].toUpperCase(), item.pair[1].toUpperCase()],
       clinicalReason: item.clinicalReason,
+      mechanism: item.mechanism,
       whyThisAlert: item.whyThisAlert,
       evidenceSource: item.evidenceSource,
+      recommendedAction: item.recommendedAction,
       recommendation: item.recommendation
     }));
 
@@ -239,17 +242,20 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
     return [...allergyAlerts, ...interactionAlerts, ...duplicateAlerts];
   },
 
-  // Tool 2b: Longitudinal Prescription Comparison vs Patient's Active DB Meds
+  // Tool 2b: Longitudinal Prescription Comparison vs Patient's Prior Prescription & Active DB Meds
   compare_prescription_with_history: (
     patientId: string,
-    extractedMedicines?: DocumentAnalysisResult["medicines"]
+    extractedMedicines?: DocumentAnalysisResult["medicines"],
+    excludeRecordId?: string
   ): PrescriptionDiffItem[] => {
     if (!extractedMedicines || extractedMedicines.length === 0) return [];
     const patient = SehatDatabase.getPatientById(patientId);
     const existingMeds = patient?.activeMedications || [];
+    const previousRx = SehatDatabase.getLatestPrescription(patientId, excludeRecordId);
     return comparePrescriptionWithHistory(
-      extractedMedicines.map((m) => ({ name: m.name, strength: m.strength })),
-      existingMeds.map((m) => ({ name: m.name, dosage: m.dosage }))
+      extractedMedicines.map((m) => ({ name: m.name, strength: m.strength, frequency: m.frequency })),
+      existingMeds.map((m) => ({ name: m.name, dosage: m.dosage, frequency: m.frequency })),
+      previousRx?.medicines?.map((m) => ({ name: m.name, strength: m.strength, frequency: m.frequency }))
     );
   },
 
@@ -477,8 +483,12 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
     );
 
     const medNames = updatedMedicines.map((m) => m.name);
-    const prescriptionDiff = AgentTools.compare_prescription_with_history(patientId, updatedMedicines);
+    const prescriptionDiff = AgentTools.compare_prescription_with_history(patientId, updatedMedicines, recordId);
     const detectedInteractions = AgentTools.check_drug_interactions(medNames, patientId);
+    const validation = validateExtractedDocument({
+      documentType: existing.documentType,
+      medicines: updatedMedicines
+    });
     const genericMatches = AgentTools.find_pakistani_generics(
       updatedMedicines.map((m) => ({ name: m.name, strength: m.strength }))
     );
@@ -510,7 +520,8 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
       doctorQuestions: triage.doctorQuestions,
       summary: finalSummary,
       totalMonthlySavingsPKR: genericMatches.totalMonthlySavingsPKR,
-      prescriptionDiff
+      prescriptionDiff,
+      validation
     };
 
     SehatDatabase.saveRecord(updatedRecord);

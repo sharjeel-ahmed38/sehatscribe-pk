@@ -28,6 +28,7 @@ import { DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "
 import { TTSButton } from "./TTSButton";
 import { CaregiverEmergencyCard } from "./CaregiverEmergencyCard";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { validateExtractedDocument } from "@/lib/validation";
 import {
   downloadClinicalReportHtml,
   downloadClinicalReportTxt,
@@ -95,6 +96,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
 
   const verifiedCount = Math.max(0, medicines.length - uncertainFields.length);
   const isVerificationApproved = record.pharmacistReview?.status === "approved";
+  const validationSummary = record.validation || validateExtractedDocument(record);
 
   const startEditing = (idx: number, name: string, strength: string) => {
     setEditingIndex(idx);
@@ -156,7 +158,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
   return (
     <div className="space-y-6">
       {ttsNotice && (
-        <div className="rounded-2xl p-3.5 bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2">
+        <div className="rounded-2xl p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
           <span>{ttsNotice}</span>
           <button type="button" onClick={clearTtsNotice} className="font-bold underline shrink-0">
             Dismiss
@@ -164,21 +166,26 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
         </div>
       )}
 
-      {/* AI Confidence Dashboard + Download Clinical Report Toolbar */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-4">
+      {/* AI Confidence Dashboard + Validation Engine + Download Clinical Report Toolbar */}
+      <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/80 shrink-0">
+            <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70 shrink-0">
               <Gauge className="w-5 h-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-bold text-slate-900 text-base">Extraction Confidence Summary</h3>
+                <h3 className="font-bold text-slate-900 dark:text-slate-50 text-base">Extraction Confidence Summary</h3>
+                {record.prescriptionVersion && (
+                  <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-extrabold bg-slate-900 dark:bg-teal-950 text-white dark:text-teal-200 border border-slate-700 dark:border-teal-800/70">
+                    {record.prescriptionVersion}
+                  </span>
+                )}
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
                     isVerificationApproved
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-amber-50 text-amber-800 border-amber-200"
+                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
+                      : "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
                   }`}
                 >
                   {isVerificationApproved ? (
@@ -191,8 +198,35 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                     </>
                   )}
                 </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
+                    validationSummary.status === "passed"
+                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
+                      : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
+                  }`}
+                >
+                  {validationSummary.status === "passed" ? (
+                    <>
+                      <Check className="w-3 h-3" /> Validation Passed
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="w-3 h-3" /> Needs Review ({validationSummary.issueCount}{" "}
+                      {validationSummary.issueCount === 1 ? "issue" : "issues"})
+                    </>
+                  )}
+                </span>
+                {record.telemetry?.isCachedFallback && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800/70 inline-flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>
+                      {record.telemetry.fallbackNotice ||
+                        "Live API Rate-Limited — Showing Cached Gemini 2.5 Output"}
+                    </span>
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {record.documentType === "prescription"
                   ? `${verifiedCount} verified medicine field(s) • ${uncertainFields.length} uncertain field(s) needing review`
                   : `${record.biomarkers?.length || 0} structured lab biomarkers extracted`}
@@ -213,7 +247,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
             <button
               type="button"
               onClick={() => downloadClinicalReportHtml(record, patientProfile, patientSchedules)}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-colors"
               title="Download standalone HTML report"
             >
               <Download className="w-3.5 h-3.5" />
@@ -222,7 +256,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
             <button
               type="button"
               onClick={() => downloadClinicalReportTxt(record, patientProfile, patientSchedules)}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-colors"
               title="Download plain-text clinical report"
             >
               <FileText className="w-3.5 h-3.5" />
@@ -235,10 +269,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <div className="md:col-span-6 space-y-1.5">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-slate-600">Overall Extraction Confidence</span>
-              <span className="font-mono text-slate-900">{overallConfidence}%</span>
+              <span className="text-slate-600 dark:text-slate-400">Overall Extraction Confidence</span>
+              <span className="font-mono text-slate-900 dark:text-slate-50">{overallConfidence}%</span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+            <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
                   overallConfidence >= 85
@@ -251,14 +285,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
           </div>
 
           <div className="md:col-span-6 flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70 font-bold">
               Verified Fields: {verifiedCount}
             </span>
             <span
               className={`px-3 py-1.5 rounded-xl border font-bold ${
                 uncertainFields.length > 0
-                  ? "bg-amber-50 text-amber-900 border-amber-300"
-                  : "bg-slate-50 text-slate-600 border-slate-200"
+                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800/70"
+                  : "bg-slate-50 dark:bg-slate-950/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
               }`}
             >
               Uncertain (&lt;85%): {uncertainFields.length}
@@ -266,18 +300,50 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
           </div>
         </div>
 
+        {/* Deterministic Validation Engine Issues (if any) */}
+        {validationSummary.issues.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
+            <span className="font-bold text-rose-700 dark:text-rose-300 block">
+              AI Extraction Quality &amp; Validation Engine Findings:
+            </span>
+            <ul className="space-y-1">
+              {validationSummary.issues.map((issue, iIdx) => (
+                <li
+                  key={`val-${iIdx}`}
+                  className="px-3 py-1.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2"
+                >
+                  <span>• {issue.message}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      jumpToUncertainMedicine(
+                        issue.medicineIndex,
+                        medicines[issue.medicineIndex]?.name || issue.medicineName,
+                        medicines[issue.medicineIndex]?.strength || ""
+                      )
+                    }
+                    className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-[11px] font-bold shrink-0 hover:bg-rose-100 dark:hover:bg-rose-900/50"
+                  >
+                    Fix
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* Clickable Uncertain Fields Jump-To-Verify Pills */}
         {uncertainFields.length > 0 && (
-          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-bold text-amber-800">Needs Verification (click to edit):</span>
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-amber-800 dark:text-amber-300">Needs Verification (click to edit):</span>
             {uncertainFields.map((item) => (
               <button
                 key={`uncertain-${item.idx}`}
                 type="button"
                 onClick={() => jumpToUncertainMedicine(item.idx, item.med.name, item.med.strength)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800/70 font-bold transition-colors"
               >
-                <Pencil className="w-3 h-3 text-amber-700" />
+                <Pencil className="w-3 h-3 text-amber-700 dark:text-amber-300" />
                 <span>
                   {item.med.name} ({item.reasons.join(", ")})
                 </span>
@@ -287,23 +353,23 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
         )}
       </div>
 
-      {/* Safety Alerts Banner (Left-accented clinical alert card with Explainable AI) */}
+      {/* Safety Alerts Banner (Left-accented clinical alert card with Evidence-Based Explainable AI) */}
       {(redFlags.length > 0 || interactions.length > 0) && (
-        <div className="rounded-2xl p-5 bg-rose-50/70 border border-rose-200 border-s-4 border-s-rose-500 shadow-sm hover:shadow-md transition-all">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/80 pb-3.5 mb-4">
+        <div className="rounded-2xl p-5 bg-rose-50/70 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 border-s-4 border-s-rose-500 shadow-sm hover:shadow-md transition-all">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/80 dark:border-rose-800/60 pb-3.5 mb-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2.5 bg-rose-600 text-white rounded-xl shadow-xs shrink-0">
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-extrabold text-rose-950">
+                <h3 className="text-base sm:text-lg font-extrabold text-rose-950 dark:text-rose-100">
                   {isUrdu
                     ? "طبی انتباہ اور ادویاتی تعامل (Clinical Safety Alert)"
                     : isRoman
                     ? "Khabardaar: Adwiyat Ka Khatarnaak Rabta / Safety Alert"
                     : "Clinical Safety & Cross-Prescription Alert"}
                 </h3>
-                <p className="text-xs text-rose-800 font-medium">
+                <p className="text-xs text-rose-800 dark:text-rose-200/90 font-medium">
                   {isUrdu
                     ? "امی کی موجودہ ادویات (لوپرین) اور نئے نسخے کے مابین جانچ کی گئی ہے۔"
                     : isRoman
@@ -329,29 +395,29 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
               return (
                 <div
                   key={`inter-${i}`}
-                  className="bg-white rounded-2xl p-4 border border-rose-200/90 shadow-xs"
+                  className="bg-white dark:bg-slate-900/95 rounded-2xl p-4 border border-rose-200/90 dark:border-rose-800/60 shadow-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
                           inter.severity === "HIGH"
-                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
                             : inter.severity === "MEDIUM"
-                            ? "bg-amber-50 text-amber-800 border-amber-200"
-                            : "bg-slate-100 text-slate-700 border-slate-200"
+                            ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
                         }`}
                       >
                         {inter.severity} RISK
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                         {inter.category === "allergy"
                           ? "Allergy Conflict"
                           : inter.category === "duplicate_therapy"
                           ? "Duplicate Therapy"
                           : "Drug Interaction"}
                       </span>
-                      <span className="font-bold text-slate-900 text-sm">
+                      <span className="font-bold text-slate-900 dark:text-slate-50 text-sm">
                         {inter.drugsInvolved.join(" + ")}
                       </span>
                     </div>
@@ -359,32 +425,44 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                     <button
                       type="button"
                       onClick={() => setExpandedAlertIdx(isAlertExpanded ? null : i)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors"
                     >
-                      <span>Clinical Reasoning (Explainable AI)</span>
+                      <span>Evidence-Based Reasoning</span>
                       {isAlertExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
                   </div>
 
                   {isAlertExpanded && (
-                    <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1.5">
+                    <div className="mt-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 text-xs space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold uppercase tracking-wider text-teal-800">
-                          Why this alert? ({inter.severity} Severity)
+                        <span className="font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                          Clinical Pharmacology &amp; Evidence ({inter.severity} Severity)
                         </span>
-                        {inter.evidenceSource && (
-                          <span className="text-[11px] text-slate-500 font-mono">{inter.evidenceSource}</span>
-                        )}
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800/70">
+                          {inter.evidenceSource || "BNF / WHO Essential Medicines / DRAP Safety Guidelines"}
+                        </span>
                       </div>
-                      <p className="text-slate-800 leading-relaxed font-medium">{inter.clinicalReason}</p>
+                      <p className="text-slate-800 dark:text-slate-200 leading-relaxed">
+                        <strong className="text-slate-900 dark:text-white">Mechanism: </strong>
+                        {inter.mechanism || inter.clinicalReason}
+                      </p>
                       {inter.whyThisAlert && (
-                        <p className="text-slate-600 leading-relaxed">{inter.whyThisAlert}</p>
+                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                          <strong className="text-slate-800 dark:text-slate-100">Patient Context: </strong>
+                          {inter.whyThisAlert}
+                        </p>
+                      )}
+                      {inter.recommendedAction && (
+                        <p className="text-teal-900 dark:text-teal-200 leading-relaxed font-semibold">
+                          <strong>Recommended Clinical Action: </strong>
+                          {inter.recommendedAction}
+                        </p>
                       )}
                     </div>
                   )}
 
-                  <p className="text-xs sm:text-sm font-semibold text-rose-900 mt-2.5 bg-rose-50/80 p-3 rounded-xl border border-rose-200/80">
-                    <span className="font-bold">Recommended Action: </span>
+                  <p className="text-xs sm:text-sm font-semibold text-rose-900 dark:text-rose-200 mt-2.5 bg-rose-50/80 dark:bg-rose-950/50 p-3 rounded-xl border border-rose-200/80 dark:border-rose-800/60">
+                    <span className="font-bold">Patient Guidance: </span>
                     {inter.recommendation[language] || inter.recommendation.en}
                   </p>
                 </div>
@@ -394,20 +472,20 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
             {redFlags.map((flag, idx) => (
               <div
                 key={`flag-${idx}`}
-                className="bg-white rounded-2xl p-4 border border-rose-200/90 shadow-xs"
+                className="bg-white dark:bg-slate-900/95 rounded-2xl p-4 border border-rose-200/90 dark:border-rose-800/60 shadow-xs"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70 uppercase tracking-wider">
                     {flag.level}
                   </span>
-                  <h4 className="font-bold text-slate-900 text-sm">
+                  <h4 className="font-bold text-slate-900 dark:text-slate-50 text-sm">
                     {flag.title[language] || flag.title.en}
                   </h4>
                 </div>
-                <p className="text-sm text-slate-700 mt-1.5 leading-relaxed">
+                <p className="text-sm text-slate-700 dark:text-slate-300 mt-1.5 leading-relaxed">
                   {flag.details[language] || flag.details.en}
                 </p>
-                <p className="text-xs font-semibold text-rose-800 mt-2">
+                <p className="text-xs font-semibold text-rose-800 dark:text-rose-300 mt-2">
                   <span className="font-bold">Action Required: </span>
                   {flag.actionRequired[language] || flag.actionRequired.en}
                 </p>
@@ -418,21 +496,21 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
       )}
 
       {/* Accessible Multilingual Summary Card */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all border border-slate-200/80">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 border-b border-slate-100 pb-3">
+      <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all border border-slate-200/80 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 bg-teal-50 text-teal-700 rounded-xl border border-teal-200/70 shrink-0">
+            <div className="p-2 bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 rounded-xl border border-teal-200/70 dark:border-teal-800/70 shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-slate-900 text-base">
+              <h3 className="font-bold text-slate-900 dark:text-slate-50 text-base">
                 {isUrdu
                   ? "ڈاکٹر کی ہدایت کا آسان خلاصہ"
                   : isRoman
                   ? "Dawai aur Report Ka Khulaasa"
                   : "Accessible Patient Summary"}
               </h3>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {record.doctorOrLabInfo.clinicOrLabName || "Clinical Document"} •{" "}
                 {record.doctorOrLabInfo.date || "Today"}
               </p>
@@ -443,21 +521,21 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
             label={isUrdu ? "خلاصہ سنیں" : "Listen / Suniye"}
           />
         </div>
-        <p className="text-slate-800 text-sm sm:text-base leading-relaxed font-medium">
+        <p className="text-slate-800 dark:text-slate-200 text-sm sm:text-base leading-relaxed font-medium">
           {record.summary[language] || record.summary.en}
         </p>
       </div>
 
       {/* Segmented View Switcher: Clinical Cards | DRAP Generic Savings */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+        <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
           <button
             onClick={() => setActiveSubTab("clinical")}
             type="button"
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 ${
               activeSubTab === "clinical"
                 ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             {record.documentType === "prescription"
@@ -472,7 +550,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 shrink-0 ${
                 activeSubTab === "generics"
                   ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <span>Pakistani Generics</span>
@@ -481,7 +559,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                   className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
                     activeSubTab === "generics"
                       ? "bg-white/20 text-white"
-                      : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70"
                   }`}
                 >
                   Save Rs. {record.totalMonthlySavingsPKR}/mo
@@ -509,26 +587,26 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                     ref={(el) => {
                       medCardRefs.current[idx] = el;
                     }}
-                    className={`bg-white rounded-2xl p-5 border shadow-sm hover:shadow-md transition-all flex flex-col justify-between ${
+                    className={`bg-white dark:bg-slate-900/90 rounded-2xl p-5 border shadow-sm hover:shadow-md transition-all flex flex-col justify-between ${
                       isLowConfidence
-                        ? "border-amber-300 ring-2 ring-amber-200/60"
-                        : "border-slate-200/80 hover:border-teal-300"
+                        ? "border-amber-300 dark:border-amber-700 ring-2 ring-amber-200/60 dark:ring-amber-900/40"
+                        : "border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700"
                     }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-lg font-extrabold text-slate-900 tracking-tight">
+                            <h4 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight">
                               {med.name}
                             </h4>
                             {med.strength && (
-                              <span className="px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-bold border border-teal-200">
+                              <span className="px-2 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 text-xs font-bold border border-teal-200 dark:border-teal-800/70">
                                 {med.strength}
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-500 font-medium mt-0.5">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
                             {med.frequency} • {med.duration}
                           </p>
                         </div>
@@ -541,8 +619,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                             }
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
                               isLowConfidence
-                                ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300"
-                                : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
+                                ? "bg-amber-100 dark:bg-amber-950/60 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800/70"
+                                : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
                             }`}
                             title="Human-in-the-Loop: Verify or Edit Medicine"
                           >
@@ -562,17 +640,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
                             isLowConfidence
-                              ? "bg-amber-50 text-amber-800 border-amber-200"
-                              : "bg-slate-100 text-slate-700 border-slate-200"
+                              ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
                           }`}
                         >
-                          {isLowConfidence && <AlertTriangle className="w-3 h-3 text-amber-600" />}
+                          {isLowConfidence && <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
                           {confidence}% {isLowConfidence ? "Verify Handwriting" : "Confidence"}
                         </span>
 
                         {genericMatch && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
-                            <Coins className="w-3 h-3 text-emerald-600" />
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70 inline-flex items-center gap-1">
+                            <Coins className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                             Save PKR {genericMatch.monthlySavingsPKR}/mo ({genericMatch.pakistaniGeneric.split("/")[0].trim()})
                           </span>
                         )}
@@ -583,8 +661,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                         <div
                           className={`mt-3 p-3 rounded-xl border text-xs ${
                             isLowConfidence
-                              ? "bg-amber-50/80 border-amber-200 text-amber-950"
-                              : "bg-slate-50 border-slate-200 text-slate-800"
+                              ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100"
+                              : "bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200"
                           }`}
                         >
                           {isLowConfidence && !isEditing && (
@@ -611,17 +689,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                                   value={editName}
                                   onChange={(e) => setEditName(e.target.value)}
                                   placeholder="Medicine Name"
-                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-semibold"
+                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-semibold"
                                 />
                                 <input
                                   type="text"
                                   value={editStrength}
                                   onChange={(e) => setEditStrength(e.target.value)}
                                   placeholder="Strength"
-                                  className="w-full sm:w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-semibold"
+                                  className="w-full sm:w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-semibold"
                                 />
                               </div>
-                              {editError && <p className="text-rose-700 font-semibold">{editError}</p>}
+                              {editError && <p className="text-rose-700 dark:text-rose-300 font-semibold">{editError}</p>}
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
@@ -635,7 +713,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                                 <button
                                   type="button"
                                   onClick={() => setEditingIndex(null)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                   <span>Cancel</span>
@@ -648,41 +726,41 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
 
                       {/* Food Timing Pill + Time-of-Day Pills */}
                       <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold border border-amber-200">
-                          <Coffee className="w-3 h-3 text-amber-600" />
+                        <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 font-bold border border-amber-200 dark:border-amber-800/70">
+                          <Coffee className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                           {med.foodTiming === "before_food"
                             ? "Before Food (Khali Pait)"
                             : "After Food (Khanay ke Baad)"}
                         </span>
 
                         {med.slots.includes("subah") && (
-                          <span className="px-2.5 py-1 bg-amber-50 text-amber-900 border border-amber-200 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                            <Sun className="w-3 h-3 text-amber-600" /> Subah
+                          <span className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
+                            <Sun className="w-3 h-3 text-amber-600 dark:text-amber-400" /> Subah
                           </span>
                         )}
                         {med.slots.includes("dopehar") && (
-                          <span className="px-2.5 py-1 bg-orange-50 text-orange-900 border border-orange-200 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                            <Sun className="w-3 h-3 text-orange-600" /> Dopehar
+                          <span className="px-2.5 py-1 bg-orange-50 dark:bg-orange-950/60 text-orange-900 dark:text-orange-200 border border-orange-200 dark:border-orange-800/70 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
+                            <Sun className="w-3 h-3 text-orange-600 dark:text-orange-400" /> Dopehar
                           </span>
                         )}
                         {med.slots.includes("shaam") && (
-                          <span className="px-2.5 py-1 bg-purple-50 text-purple-900 border border-purple-200 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                            <Sunset className="w-3 h-3 text-purple-600" /> Shaam
+                          <span className="px-2.5 py-1 bg-purple-50 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800/70 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
+                            <Sunset className="w-3 h-3 text-purple-600 dark:text-purple-400" /> Shaam
                           </span>
                         )}
                         {med.slots.includes("raat") && (
-                          <span className="px-2.5 py-1 bg-slate-900 text-white border border-slate-800 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
+                          <span className="px-2.5 py-1 bg-slate-900 dark:bg-slate-950 text-white border border-slate-800 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
                             <Moon className="w-3 h-3 text-indigo-300" /> Raat
                           </span>
                         )}
                       </div>
 
                       {/* Instructions */}
-                      <div className="mt-3.5 p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
-                        <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
+                      <div className="mt-3.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
                           Instructions
                         </p>
-                        <p className="text-sm text-slate-800 font-medium mt-0.5 leading-relaxed">
+                        <p className="text-sm text-slate-800 dark:text-slate-200 font-medium mt-0.5 leading-relaxed">
                           {med.instructions[language] || med.instructions.en}
                         </p>
                       </div>
@@ -717,37 +795,37 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                 return (
                   <div
                     key={`bio-${idx}`}
-                    className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all"
+                    className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-bold text-slate-900 text-base">{bio.name}</h4>
+                          <h4 className="font-bold text-slate-900 dark:text-slate-50 text-base">{bio.name}</h4>
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
                               isCrit
                                 ? "bg-rose-600 text-white border-rose-700"
                                 : isHigh
-                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
                                 : isLow
-                                ? "bg-sky-50 text-sky-700 border-sky-200"
-                                : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-200 border-sky-200 dark:border-sky-800/70"
+                                : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
                             }`}
                           >
                             {bio.status}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           Reference Interval: {bio.normalMin ?? "0"} – {bio.normalMax ?? "100"} {bio.unit}
                         </p>
                       </div>
 
                       <div className="flex items-center gap-3">
                         <div className="text-end">
-                          <span className="text-2xl font-black text-slate-900 font-mono">
+                          <span className="text-2xl font-black text-slate-900 dark:text-slate-50 font-mono">
                             {bio.value}
                           </span>
-                          <span className="text-xs font-bold text-slate-500 ms-1">{bio.unit}</span>
+                          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ms-1">{bio.unit}</span>
                         </div>
                         <TTSButton
                           text={`${bio.name}: ${bio.value} ${bio.unit}. Status is ${bio.status}. ${
@@ -762,19 +840,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                     <div className="mt-4 mb-2">
                       <div className="relative h-3 w-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-rose-500 shadow-inner">
                         <div
-                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-slate-950 border-2 border-white shadow-md ring-2 ring-slate-900/20 transition-all"
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-slate-950 dark:bg-white border-2 border-white dark:border-slate-950 shadow-md ring-2 ring-slate-900/20 dark:ring-white/30 transition-all"
                           style={{ left: `${markerPercent}%` }}
                           title={`${bio.value} ${bio.unit}`}
                         />
                       </div>
-                      <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-1.5">
+                      <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1.5">
                         <span>Low</span>
-                        <span className="text-emerald-700">Healthy Target</span>
-                        <span className="text-rose-600">High / Critical</span>
+                        <span className="text-emerald-700 dark:text-emerald-400">Healthy Target</span>
+                        <span className="text-rose-600 dark:text-rose-400">High / Critical</span>
                       </div>
                     </div>
 
-                    <p className="text-sm text-slate-700 mt-2 font-medium leading-relaxed">
+                    <p className="text-sm text-slate-700 dark:text-slate-300 mt-2 font-medium leading-relaxed">
                       {bio.interpretation[language] || bio.interpretation.en}
                     </p>
                   </div>
@@ -787,23 +865,23 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
 
       {/* SUB-VIEW 2: Scannable Pakistani DRAP Generics & Monthly PKR Savings Cards */}
       {activeSubTab === "generics" && record.generics && (
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div>
-              <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
-                <TrendingDown className="w-5 h-5 text-emerald-600" />
+              <h3 className="font-bold text-slate-900 dark:text-slate-50 text-lg flex items-center gap-2">
+                <TrendingDown className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                 DRAP-Approved Pakistani Generic Equivalents
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Bioequivalent local brands that reduce monthly household medicine bills.
               </p>
             </div>
             {record.totalMonthlySavingsPKR ? (
-              <div className="px-4 py-2.5 bg-emerald-50 rounded-2xl border border-emerald-200 text-end shrink-0">
-                <span className="text-[11px] text-emerald-800 font-bold uppercase tracking-wider block">
+              <div className="px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/60 rounded-2xl border border-emerald-200 dark:border-emerald-800/70 text-end shrink-0">
+                <span className="text-[11px] text-emerald-800 dark:text-emerald-200 font-bold uppercase tracking-wider block">
                   Monthly Household Savings
                 </span>
-                <span className="text-xl font-black text-emerald-700 font-mono">
+                <span className="text-xl font-black text-emerald-700 dark:text-emerald-300 font-mono">
                   PKR {record.totalMonthlySavingsPKR.toLocaleString()} / mo
                 </span>
               </div>
@@ -814,34 +892,34 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
             {record.generics.map((gen, idx) => (
               <div
                 key={`gen-${idx}`}
-                className="rounded-2xl p-4 border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:shadow-md transition-all flex flex-col justify-between gap-3"
+                className="rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60 hover:bg-white dark:hover:bg-slate-900 hover:shadow-md transition-all flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         Prescribed Brand
                       </span>
-                      <h4 className="font-extrabold text-slate-900 text-base">{gen.prescribedBrand}</h4>
-                      <p className="text-xs font-mono text-slate-500 mt-0.5">{gen.activeMolecule}</p>
+                      <h4 className="font-extrabold text-slate-900 dark:text-slate-50 text-base">{gen.prescribedBrand}</h4>
+                      <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">{gen.activeMolecule}</p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 font-mono">
+                    <span className="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70 shrink-0 font-mono">
                       Save Rs. {gen.monthlySavingsPKR}
                     </span>
                   </div>
 
-                  <div className="mt-3 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block">
+                  <div className="mt-3 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block">
                       Recommended Local Generic
                     </span>
-                    <p className="font-bold text-emerald-900 text-sm mt-0.5">{gen.pakistaniGeneric}</p>
-                    <p className="text-xs text-slate-600 mt-1">{gen.drapApprovedNotes}</p>
+                    <p className="font-bold text-emerald-900 dark:text-emerald-100 text-sm mt-0.5">{gen.pakistaniGeneric}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{gen.drapApprovedNotes}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/70 font-mono">
-                  <span className="text-slate-500 line-through">Brand: Rs. {gen.originPricePKR}</span>
-                  <span className="font-extrabold text-slate-900">Generic: Rs. {gen.genericPricePKR}</span>
+                <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/70 dark:border-slate-800 font-mono">
+                  <span className="text-slate-500 dark:text-slate-400 line-through">Brand: Rs. {gen.originPricePKR}</span>
+                  <span className="font-extrabold text-slate-900 dark:text-slate-50">Generic: Rs. {gen.genericPricePKR}</span>
                 </div>
               </div>
             ))}
@@ -849,20 +927,27 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
         </div>
       )}
 
-      {/* Prescription Diff & Longitudinal Comparison Card */}
+      {/* Prescription Diff & Versioned Change Detection Card */}
       {record.prescriptionDiff && record.prescriptionDiff.length > 0 && (
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/80">
+              <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70">
                 <GitCompare className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-bold text-slate-900 text-base">
-                  Prescription Diff &amp; Longitudinal Comparison
-                </h4>
-                <p className="text-xs text-slate-500">
-                  Compared against patient&apos;s previous active medications in DB
+                <div className="flex items-center gap-2">
+                  <h4 className="font-bold text-slate-900 dark:text-slate-50 text-base">
+                    Prescription Versioning &amp; Change Detection
+                  </h4>
+                  {record.prescriptionVersion && (
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-extrabold bg-slate-900 dark:bg-teal-950 text-white dark:text-teal-200 border border-slate-700 dark:border-teal-800/70">
+                      {record.prescriptionVersion}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Detects added, removed/stopped, dosage-changed &amp; frequency-changed medicines vs. prior history
                 </p>
               </div>
             </div>
@@ -871,29 +956,40 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             {record.prescriptionDiff.map((diff, idx) => {
               const badgeStyle =
-                diff.status === "duplicate_therapy"
-                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                  : diff.status === "changed"
-                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                diff.status === "duplicate_therapy" || diff.status === "removed"
+                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
+                  : diff.status === "dosage_increased" ||
+                    diff.status === "dosage_decreased" ||
+                    diff.status === "frequency_changed" ||
+                    diff.status === "changed"
+                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
                   : diff.status === "continued"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-sky-50 text-sky-700 border-sky-200";
+                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
+                  : "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-200 border-sky-200 dark:border-sky-800/70";
               const badgeLabel =
                 diff.status === "duplicate_therapy"
                   ? "Duplicate Therapy"
+                  : diff.status === "removed"
+                  ? "Removed / Stopped"
+                  : diff.status === "dosage_increased"
+                  ? "Dosage Increased"
+                  : diff.status === "dosage_decreased"
+                  ? "Dosage Decreased"
+                  : diff.status === "frequency_changed"
+                  ? "Frequency Changed"
                   : diff.status === "changed"
                   ? "Changed"
                   : diff.status === "continued"
                   ? "Continued"
-                  : "New";
+                  : "Added";
 
               return (
                 <div
                   key={`diff-${idx}`}
-                  className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 space-y-1.5"
+                  className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-900 text-sm">
+                    <span className="font-bold text-slate-900 dark:text-slate-50 text-sm">
                       {diff.medicineName} {diff.strength}
                     </span>
                     <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${badgeStyle}`}>
@@ -901,11 +997,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                     </span>
                   </div>
                   {diff.previousReference && (
-                    <p className="text-[11px] font-mono text-slate-500">
+                    <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                       Prior Active: {diff.previousReference}
                     </p>
                   )}
-                  <p className="text-slate-600 leading-relaxed">{diff.notes}</p>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{diff.notes}</p>
                 </div>
               );
             })}
@@ -918,12 +1014,12 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
 
       {/* Doctor Questions Checklist */}
       {record.doctorQuestions && (
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
+        <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all">
           <div className="flex items-center gap-2 mb-3">
-            <div className="p-1.5 rounded-lg bg-teal-50 text-teal-700 border border-teal-200/70">
+            <div className="p-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/70">
               <HelpCircle className="w-4 h-4" />
             </div>
-            <h4 className="font-bold text-slate-900 text-base">
+            <h4 className="font-bold text-slate-900 dark:text-slate-50 text-base">
               {isUrdu
                 ? "ڈاکٹر سے پوچھنے کے لیے اہم سوالات"
                 : isRoman
@@ -931,11 +1027,11 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                 : "Smart Questions to Ask Your Doctor"}
             </h4>
           </div>
-          <ul className="space-y-2 text-sm text-slate-800 font-medium">
+          <ul className="space-y-2 text-sm text-slate-800 dark:text-slate-200 font-medium">
             {(record.doctorQuestions[language] || record.doctorQuestions.en).map((q, i) => (
               <li
                 key={`dq-${i}`}
-                className="flex items-start gap-2.5 bg-slate-50/70 p-3 rounded-xl border border-slate-200/70"
+                className="flex items-start gap-2.5 bg-slate-50/70 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200/70 dark:border-slate-800"
               >
                 <span className="w-5 h-5 rounded-full bg-gradient-to-r from-teal-600 to-emerald-600 text-white text-xs flex items-center justify-center shrink-0 font-bold mt-0.5">
                   {i + 1}

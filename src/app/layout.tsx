@@ -33,7 +33,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${notoSansArabic.variable}`}
       suppressHydrationWarning
     >
-      <body className="antialiased selection:bg-teal-600 selection:text-white font-sans bg-[#F8FAFC] text-slate-900">
+      <body className="antialiased selection:bg-teal-600 selection:text-white font-sans bg-[#F8FAFC] dark:bg-[#090D16] text-slate-900 dark:text-slate-50 transition-colors duration-200">
         {children}
       </body>
     </html>

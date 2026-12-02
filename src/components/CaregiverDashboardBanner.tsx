@@ -78,20 +78,20 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
   };
 
   return (
-    <section className="mb-6 bg-white rounded-2xl p-5 sm:p-6 border border-teal-200 border-s-4 border-s-teal-600 shadow-sm space-y-4">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+    <section className="mb-6 bg-white dark:bg-slate-900/90 rounded-2xl p-5 sm:p-6 border border-teal-200 dark:border-teal-800/70 border-s-4 border-s-teal-600 shadow-sm space-y-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 shrink-0">
+          <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/70 shrink-0">
             <HeartHandshake className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-800/70">
               Caregiver Family Command View
             </span>
-            <h2 className="text-lg font-extrabold text-slate-900 mt-1">
+            <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 mt-1">
               {patient?.name || "Ammi (Salma Bibi)"} — Adherence &amp; Emergency Monitoring
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Live family adherence ({adherence}%), missed/pending dose alerts &amp; 1-click WhatsApp care plan export.
             </p>
           </div>
@@ -110,9 +110,9 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
             <button
               type="button"
               onClick={() => openPrintableClinicalReport(records[0], patient, schedules)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-colors"
             >
-              <Printer className="w-4 h-4 text-teal-700" />
+              <Printer className="w-4 h-4 text-teal-700 dark:text-teal-400" />
               <span>Download Clinical Report</span>
             </button>
           )}
@@ -120,9 +120,9 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
             <button
               type="button"
               onClick={onOpenSchedule}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-colors"
             >
-              <Clock className="w-4 h-4 text-teal-700" />
+              <Clock className="w-4 h-4 text-teal-700 dark:text-teal-400" />
               <span>Open Pill Schedule</span>
             </button>
           )}
@@ -130,15 +130,15 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
-          <span className="font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
-            <BellRing className="w-4 h-4 text-amber-600" />
+        <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 space-y-1.5">
+          <span className="font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+            <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             Pending / Missed-Dose Alerts ({pendingDoses.length})
           </span>
           {pendingDoses.length === 0 ? (
-            <p className="text-emerald-800 font-semibold">All today&apos;s doses completed!</p>
+            <p className="text-emerald-800 dark:text-emerald-300 font-semibold">All today&apos;s doses completed!</p>
           ) : (
-            <ul className="space-y-1 text-amber-950 font-medium">
+            <ul className="space-y-1 text-amber-950 dark:text-amber-100 font-medium">
               {pendingDoses.slice(0, 4).map((d) => (
                 <li key={d.id}>
                   • <strong>{d.medicineName}</strong> ({d.slot.toUpperCase()})
@@ -148,15 +148,15 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
           )}
         </div>
 
-        <div className="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1.5">
-          <span className="font-bold uppercase tracking-wider text-rose-700 flex items-center gap-1.5">
-            <ShieldAlert className="w-4 h-4 text-rose-600" />
+        <div className="p-4 rounded-xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 space-y-1.5">
+          <span className="font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+            <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />
             Emergency Red-Flag Summary ({latestAlerts.length + latestInteractions.length})
           </span>
           {latestAlerts.length === 0 && latestInteractions.length === 0 ? (
-            <p className="text-slate-600">No emergency alerts active.</p>
+            <p className="text-slate-600 dark:text-slate-400">No emergency alerts active.</p>
           ) : (
-            <ul className="space-y-1 text-rose-900 font-medium">
+            <ul className="space-y-1 text-rose-900 dark:text-rose-100 font-medium">
               {latestInteractions.slice(0, 2).map((i, idx) => (
                 <li key={`ci-${idx}`}>• [HIGH] {i.drugsInvolved.join(" + ")}</li>
               ))}
@@ -167,14 +167,14 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
           )}
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-          <span className="font-bold uppercase tracking-wider text-slate-600 block">
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <span className="font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
             Documented Allergies &amp; Adherence
           </span>
-          <p className="text-slate-900 font-bold text-base font-mono">
+          <p className="text-slate-900 dark:text-slate-50 font-bold text-base font-mono">
             {adherence}% Adherence ({takenDoses.length}/{schedules.length})
           </p>
-          <p className="text-slate-600">
+          <p className="text-slate-600 dark:text-slate-300">
             <strong>Allergies:</strong> {patient?.allergies.join(", ") || "None recorded"}
           </p>
         </div>

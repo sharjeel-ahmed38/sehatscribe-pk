@@ -162,7 +162,8 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
     roman_urdu: "Ammi ki pichli Chughtai report ke mutabiq gurday theek hain magar sugar 7.9% hai jis par nazar rakhna zaroori hai.",
     urdu: "امی کی سابقہ چغتائی لیب رپورٹ کے مطابق گردے نارمل ہیں تاہم تین ماہ کی شوگر 7.9 فیصد ہے جس پر پرہیز اور ڈاکٹر سے مشاورت ضروری ہے۔"
   },
-  rawAnalysisTimestamp: "2026-02-01T11:30:00.000Z"
+  rawAnalysisTimestamp: "2026-02-01T11:30:00.000Z",
+  prescriptionVersion: "v1"
 };
 
 function getSeedScheduleItems(): MedicationScheduleItem[] {
@@ -356,10 +357,37 @@ export class SehatDatabase {
   // Records / Documents
   static getRecords(patientId?: string): DocumentAnalysisResult[] {
     const db = this.readRaw();
-    if (patientId) {
-      return db.records.filter((r) => r.patientId === patientId);
+    const list = patientId ? db.records.filter((r) => r.patientId === patientId) : db.records;
+    // Backfill explicit prescription versions v1, v2, v3... chronologically for older saved records
+    const byPatientAsc = new Map<string, number>();
+    const asc = [...list].sort(
+      (a, b) => new Date(a.rawAnalysisTimestamp).getTime() - new Date(b.rawAnalysisTimestamp).getTime()
+    );
+    for (const rec of asc) {
+      if (rec.documentType === "prescription" && !rec.prescriptionVersion) {
+        const nextNum = (byPatientAsc.get(rec.patientId) ?? 0) + 1;
+        byPatientAsc.set(rec.patientId, nextNum);
+        rec.prescriptionVersion = `v${nextNum}`;
+      } else if (rec.documentType === "prescription" && rec.prescriptionVersion) {
+        const parsed = parseInt(rec.prescriptionVersion.replace(/^v/i, ""), 10);
+        if (!Number.isNaN(parsed)) {
+          byPatientAsc.set(rec.patientId, Math.max(byPatientAsc.get(rec.patientId) ?? 0, parsed));
+        }
+      }
     }
-    return db.records;
+    return list;
+  }
+
+  static getLatestPrescription(patientId: string, excludeRecordId?: string): DocumentAnalysisResult | undefined {
+    const records = this.getRecords(patientId)
+      .filter((r) => r.documentType === "prescription" && r.id !== excludeRecordId)
+      .sort((a, b) => new Date(b.rawAnalysisTimestamp).getTime() - new Date(a.rawAnalysisTimestamp).getTime());
+    return records[0];
+  }
+
+  static getNextPrescriptionVersion(patientId: string): string {
+    const rxCount = this.getRecords(patientId).filter((r) => r.documentType === "prescription").length;
+    return `v${rxCount + 1}`;
   }
 
   static getRecordById(id: string): DocumentAnalysisResult | undefined {
@@ -372,6 +400,12 @@ export class SehatDatabase {
     if (existingIdx >= 0) {
       db.records[existingIdx] = record;
     } else {
+      if (record.documentType === "prescription" && !record.prescriptionVersion) {
+        const rxCount = db.records.filter(
+          (r) => r.patientId === record.patientId && r.documentType === "prescription"
+        ).length;
+        record.prescriptionVersion = `v${rxCount + 1}`;
+      }
       db.records.unshift(record);
     }
     this.writeRaw(db);

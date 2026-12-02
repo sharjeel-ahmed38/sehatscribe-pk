@@ -200,21 +200,27 @@ function buildTargetsForKey(apiKey: string): CandidateTarget[] {
   const disabled = disabledTargetCache.get(apiKey) || new Set<string>();
   const studioClient = new GoogleGenAI({ apiKey });
 
-  const allTargets: CandidateTarget[] = [
+  const studioTargets: CandidateTarget[] = [
     { label: "studio:gemini-2.5-flash", modelDisplay: "gemini-2.5-flash", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash" },
     { label: "studio:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash-lite" },
     { label: "studio:gemini-3.5-flash-lite", modelDisplay: "gemini-3.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-3.5-flash-lite" },
     { label: "studio:gemini-3.5-flash", modelDisplay: "gemini-3.5-flash", endpointGroup: "studio", client: studioClient, model: "gemini-3.5-flash" },
     { label: "studio:gemini-3.8-flash", modelDisplay: "gemini-3.8-flash", endpointGroup: "studio", client: studioClient, model: "gemini-3.8-flash" },
+    { label: "studio:gemini-2.0-flash", modelDisplay: "gemini-2.0-flash", endpointGroup: "studio", client: studioClient, model: "gemini-2.0-flash" },
     { label: "studio:gemini-2.0-flash-lite", modelDisplay: "gemini-2.0-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.0-flash-lite" }
   ];
 
+  let allTargets: CandidateTarget[] = studioTargets;
+
   if (apiKey.startsWith("AQ.")) {
     const vertexClient = new GoogleGenAI({ vertexai: true, apiKey });
-    allTargets.push(
+    const vertexTargets: CandidateTarget[] = [
       { label: "vertex:gemini-2.5-flash", modelDisplay: "gemini-2.5-flash (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.5-flash" },
-      { label: "vertex:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.5-flash-lite" }
-    );
+      { label: "vertex:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.5-flash-lite" },
+      { label: "vertex:gemini-2.0-flash", modelDisplay: "gemini-2.0-flash (Vertex AI)", endpointGroup: "vertex", client: vertexClient, model: "gemini-2.0-flash" }
+    ];
+    // AQ. keys should try Vertex AI Express first, then Studio fallback
+    allTargets = [...vertexTargets, ...studioTargets];
   }
 
   const targets = allTargets.filter(

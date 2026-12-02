@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AgentTools } from "@/lib/agentTools";
 import { SehatDatabase } from "@/lib/db";
-import { calculateGeminiCost, formatActionableGeminiError } from "@/lib/gemini";
+import { calculateGeminiCost, formatActionableGeminiError, isRateLimitedFailure } from "@/lib/gemini";
+import { BuiltinSampleId, getCachedSampleExtraction, RATE_LIMIT_BADGE_TEXT } from "@/lib/sampleFallback";
+import { validateExtractedDocument } from "@/lib/validation";
 import { DocumentAnalysisResult, AgentStepTrace } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -29,6 +31,9 @@ export async function POST(req: NextRequest) {
   const imageBase64 = body.imageBase64;
   const mimeType = typeof body.mimeType === "string" ? body.mimeType.trim() : "image/png";
   const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "patient-ammi-salma";
+  const rawSampleHint = typeof body.sampleHint === "string" ? body.sampleHint.trim() : undefined;
+  const sampleHint: BuiltinSampleId | undefined =
+    rawSampleHint === "sample_1_rx" || rawSampleHint === "sample_2_lab" ? rawSampleHint : undefined;
 
   if (typeof imageBase64 !== "string" || imageBase64.trim().length < 20) {
     return jsonError("Missing or invalid imageBase64 payload.", "MISSING_IMAGE", 400);
@@ -97,6 +102,8 @@ export async function POST(req: NextRequest) {
         let promptTokens = 0;
         let outputTokens = 0;
         let totalTokens = 0;
+        let isCachedFallback = false;
+        let fallbackNotice: string | undefined;
 
         try {
           const visionRes = await AgentTools.extract_medical_document(imageBase64, mimeType);
@@ -130,22 +137,51 @@ export async function POST(req: NextRequest) {
           });
         } catch (visionErr) {
           const t1Duration = Date.now() - t1Start;
-          const actionableError = formatActionableGeminiError(visionErr);
-          console.error("Vision extraction failed:", visionErr);
+          const cachedSample = isRateLimitedFailure(visionErr)
+            ? getCachedSampleExtraction(sampleHint)
+            : null;
 
-          recordTrace({
-            id: "step-1-vision",
-            agentName: "Vision & Extraction Agent",
-            toolName: "extract_medical_document",
-            status: "error",
-            durationMs: t1Duration,
-            details: actionableError,
-            output: { error: actionableError }
-          });
+          if (cachedSample) {
+            console.warn("All live Gemini keys/models rate-limited; serving cached sample extraction:", visionErr);
+            extractedDoc = cachedSample.document;
+            modelUsed = cachedSample.modelUsed;
+            isCachedFallback = true;
+            fallbackNotice = RATE_LIMIT_BADGE_TEXT;
 
-          sendEvent("error", { message: actionableError, code: "VISION_EXTRACTION_FAILED" });
-          controller.close();
-          return;
+            recordTrace({
+              id: "step-1-vision",
+              agentName: "Vision & Extraction Agent",
+              toolName: "extract_medical_document",
+              status: "done",
+              durationMs: t1Duration,
+              modelUsed,
+              tokenUsage: cachedSample.tokenUsage,
+              details: `${RATE_LIMIT_BADGE_TEXT} — running live local safety, generics & schedule tools.`,
+              output: {
+                isCachedFallback: true,
+                fallbackNotice: RATE_LIMIT_BADGE_TEXT,
+                documentType: extractedDoc.documentType,
+                itemsCount: extractedDoc.medicines?.length || extractedDoc.biomarkers?.length || 0
+              }
+            });
+          } else {
+            const actionableError = formatActionableGeminiError(visionErr);
+            console.error("Vision extraction failed:", visionErr);
+
+            recordTrace({
+              id: "step-1-vision",
+              agentName: "Vision & Extraction Agent",
+              toolName: "extract_medical_document",
+              status: "error",
+              durationMs: t1Duration,
+              details: actionableError,
+              output: { error: actionableError }
+            });
+
+            sendEvent("error", { message: actionableError, code: "VISION_EXTRACTION_FAILED" });
+            controller.close();
+            return;
+          }
         }
 
         // STEP 2: Clinical Safety & Pharmacist Agent - Drug Interactions, Allergies & Duplicate Therapy
@@ -300,11 +336,19 @@ export async function POST(req: NextRequest) {
           estimatedCostPKR: cost.pkr,
           totalDurationMs,
           stepsCompleted: traces.filter((t) => t.status === "done").length,
-          totalSteps: 6
+          totalSteps: 6,
+          ...(isCachedFallback ? { isCachedFallback: true, fallbackNotice } : {})
         };
 
+        const validation = validateExtractedDocument(extractedDoc);
+        const prescriptionVersion =
+          extractedDoc.documentType === "prescription"
+            ? SehatDatabase.getNextPrescriptionVersion(patientId)
+            : undefined;
+
         const hasUncertainConfidence = (extractedDoc.medicines || []).some((m) => (m.confidence ?? 95) < 85);
-        const needsVerification = hasUncertainConfidence || detectedInteractions.length > 0;
+        const needsVerification =
+          hasUncertainConfidence || detectedInteractions.length > 0 || validation.status === "needs_review";
 
         const finalRecord: DocumentAnalysisResult = {
           id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -327,7 +371,9 @@ export async function POST(req: NextRequest) {
           rawAnalysisTimestamp: new Date().toISOString(),
           thumbnailBase64: imageBase64.substring(0, 1000),
           telemetry,
+          prescriptionVersion,
           prescriptionDiff,
+          validation,
           pharmacistReview: {
             status: needsVerification ? "pending_review" : "approved",
             ...(needsVerification ? {} : { reviewedAt: new Date().toISOString(), reviewedBy: "Auto-Verified (High Confidence)" })

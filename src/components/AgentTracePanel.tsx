@@ -133,28 +133,34 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden transition-all">
+    <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+      <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-950/60">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/80 shrink-0">
+          <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70 shrink-0">
             <Cpu className={`w-4 h-4 ${isAnalyzing ? "animate-pulse" : ""}`} />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-bold text-slate-900 text-sm">AI Processing Transparency Panel</h3>
-              <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+              <h3 className="font-bold text-slate-900 dark:text-slate-50 text-sm">AI Processing Transparency Panel</h3>
+              <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800/70">
                 {activeModelLabel}
               </span>
+              {telemetry?.isCachedFallback && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800/70">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>{telemetry.fallbackNotice || "Live API Rate-Limited — Showing Cached Gemini 2.5 Output"}</span>
+                </span>
+              )}
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Live clinical pipeline stages, latency telemetry &amp; JSON tool traces
             </p>
           </div>
         </div>
 
         {isAnalyzing && (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800/70">
             <span className="w-2 h-2 rounded-full bg-teal-600 animate-ping" />
             Streaming
           </span>
@@ -163,7 +169,7 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
 
       {/* Real-Time Cost & Latency Telemetry Strip */}
       {(telemetry || doneCount > 0) && (
-        <div className="px-5 py-2.5 bg-slate-900 text-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+        <div className="px-5 py-2.5 bg-slate-900 dark:bg-slate-950 text-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono border-b border-slate-800">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <Gauge className="w-3.5 h-3.5 text-teal-400" />
@@ -197,34 +203,34 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
       )}
 
       {/* 6-Step Clinical Transparency Checklist */}
-      <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-slate-100 bg-slate-50/40">
+      <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/40">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {clinicalChecklist.map((item) => (
             <div
               key={item.step}
               className={`px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ${
                 item.status === "done"
-                  ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
+                  ? "bg-emerald-50/70 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-200"
                   : item.status === "pending_review"
-                  ? "bg-amber-50 border-amber-300 text-amber-900"
+                  ? "bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800/70 text-amber-900 dark:text-amber-200"
                   : item.status === "running"
-                  ? "bg-teal-50 border-teal-300 text-teal-900"
+                  ? "bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-900 dark:text-teal-200"
                   : item.status === "error"
-                  ? "bg-rose-50 border-rose-200 text-rose-900"
-                  : "bg-white border-slate-200 text-slate-500"
+                  ? "bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200"
+                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400"
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
                 {item.status === "done" ? (
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : item.status === "pending_review" ? (
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 ) : item.status === "running" ? (
-                  <span className="w-2.5 h-2.5 rounded-full bg-teal-600 animate-ping shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-teal-600 dark:bg-teal-400 animate-ping shrink-0" />
                 ) : item.status === "error" ? (
-                  <AlertOctagon className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <AlertOctagon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                 ) : (
-                  <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
                 )}
                 <span className="font-semibold truncate">
                   {item.step}. {item.label}
@@ -254,7 +260,11 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
                   <div
                     aria-hidden="true"
                     className={`absolute top-7 bottom-[-14px] start-3.5 w-0.5 ${
-                      isDone ? "bg-emerald-200" : isError ? "bg-rose-200" : "bg-slate-200"
+                      isDone
+                        ? "bg-emerald-200 dark:bg-emerald-800/70"
+                        : isError
+                        ? "bg-rose-200 dark:bg-rose-800/70"
+                        : "bg-slate-200 dark:bg-slate-800"
                     }`}
                   />
                 )}
@@ -262,12 +272,12 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
                 <div
                   className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 border ${
                     isError
-                      ? "bg-rose-50 border-rose-300 text-rose-600"
+                      ? "bg-rose-50 dark:bg-rose-950/70 border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-300"
                       : isDone
-                      ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+                      ? "bg-emerald-50 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
                       : isRunning
-                      ? "bg-teal-50 border-teal-400 text-teal-700"
-                      : "bg-slate-50 border-slate-200 text-slate-400"
+                      ? "bg-teal-50 dark:bg-teal-950/70 border-teal-400 dark:border-teal-700 text-teal-700 dark:text-teal-300"
+                      : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500"
                   }`}
                 >
                   {isError ? (
@@ -287,10 +297,10 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
                 <div
                   className={`flex-1 min-w-0 rounded-xl border transition-all ${
                     isError
-                      ? "bg-rose-50/70 border-rose-200"
+                      ? "bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/70"
                       : isRunning
-                      ? "bg-teal-50/40 border-teal-300 shadow-xs"
-                      : "bg-slate-50/50 border-slate-200/80 hover:border-slate-300"
+                      ? "bg-teal-50/40 dark:bg-teal-950/40 border-teal-300 dark:border-teal-700 shadow-xs"
+                      : "bg-slate-50/50 dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                   }`}
                 >
                   <div
@@ -301,18 +311,18 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`text-[11px] font-bold uppercase tracking-wider ${
-                            isError ? "text-rose-700" : "text-teal-700"
+                            isError ? "text-rose-700 dark:text-rose-300" : "text-teal-700 dark:text-teal-300"
                           }`}
                         >
                           {trace.agentName}
                         </span>
-                        <span className="text-[11px] font-mono bg-white text-slate-700 px-1.5 py-0.5 rounded border border-slate-200">
+                        <span className="text-[11px] font-mono bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
                           {trace.toolName}()
                         </span>
                       </div>
                       <p
                         className={`text-xs mt-1 font-medium break-words ${
-                          isError ? "text-rose-900" : "text-slate-700"
+                          isError ? "text-rose-900 dark:text-rose-200" : "text-slate-700 dark:text-slate-300"
                         }`}
                       >
                         {trace.details}
@@ -321,13 +331,13 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {trace.durationMs > 0 && (
-                        <span className="text-[11px] font-mono font-semibold text-slate-600 bg-white px-2 py-0.5 rounded-full border border-slate-200">
+                        <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
                           {trace.durationMs}ms
                         </span>
                       )}
                       <button
                         type="button"
-                        className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+                        className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded transition-colors"
                         aria-label="Toggle inspect payload"
                       >
                         {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-sans: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
@@ -8,6 +9,12 @@
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
+}
+
+html.dark {
+  --background: #090d16;
+  --foreground: #f8fafc;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -21,6 +28,16 @@
     background-repeat: no-repeat;
     color: var(--foreground);
     font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  }
+
+  html.dark body {
+    background-color: #090d16;
+    background-image: radial-gradient(
+      ellipse 85% 34% at 50% 0%,
+      rgba(20, 184, 166, 0.14),
+      transparent 72%
+    );
+    color: #f8fafc;
   }
 }
 
@@ -44,56 +61,6 @@
 
 .animate-fadeIn {
   animation: fadeIn 0.25s ease-out both;
-}
-
-/* High Contrast Accessibility (WCAG AAA) */
-.high-contrast {
-  --background: #020617;
-  --foreground: #ffffff;
-  background-color: #020617 !important;
-  background-image: none !important;
-  color: #ffffff !important;
-}
-
-.high-contrast header,
-.high-contrast footer,
-.high-contrast main,
-.high-contrast section,
-.high-contrast article,
-.high-contrast [class*="bg-white"],
-.high-contrast [class*="bg-slate-50"],
-.high-contrast [class*="bg-slate-100"],
-.high-contrast [class*="bg-teal-50"],
-.high-contrast [class*="bg-rose-50"],
-.high-contrast [class*="bg-amber-50"],
-.high-contrast [class*="bg-sky-50"],
-.high-contrast [class*="bg-emerald-50"] {
-  background-color: #020617 !important;
-  background-image: none !important;
-  color: #ffffff !important;
-  border-color: rgba(251, 191, 36, 0.6) !important;
-}
-
-.high-contrast input,
-.high-contrast textarea {
-  background-color: #0f172a !important;
-  color: #ffffff !important;
-  border-color: rgba(251, 191, 36, 0.75) !important;
-}
-
-.high-contrast button {
-  border-color: rgba(251, 191, 36, 0.7) !important;
-}
-
-.high-contrast p,
-.high-contrast h1,
-.high-contrast h2,
-.high-contrast h3,
-.high-contrast h4,
-.high-contrast td,
-.high-contrast th,
-.high-contrast label {
-  color: #f8fafc !important;
 }
 
 /* Elderly / Large Font Mode (Smooth tactile scaling without overflow) */

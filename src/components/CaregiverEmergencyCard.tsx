@@ -67,21 +67,21 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
   };
 
   return (
-    <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+    <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-rose-50 text-rose-600 rounded-xl border border-rose-200 shrink-0">
+          <div className="p-2 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 rounded-xl border border-rose-200 dark:border-rose-800/70 shrink-0">
             <HeartPulse className="w-5 h-5" />
           </div>
           <div>
-            <h4 className="font-bold text-slate-900 text-base">
+            <h4 className="font-bold text-slate-900 dark:text-slate-50 text-base">
               {language === "urdu"
                 ? "اہلِ خانہ اور ڈاکٹر کے لیے ہنگامی خلاصہ کارڈ"
                 : language === "roman_urdu"
                 ? "Family / Doctor Emergency Alert Card"
                 : "Caregiver & Emergency Alert Card"}
             </h4>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               1-click clinical handoff with active meds, drug interactions &amp; red-flag symptoms
             </p>
           </div>
@@ -99,39 +99,39 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
           <button
             type="button"
             onClick={() => typeof window !== "undefined" && window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200/90 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200/90 dark:border-slate-700 transition-colors"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-600" />
+            <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
             <span>Print ER Handout</span>
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80">
-          <span className="font-bold uppercase tracking-wider text-slate-500 block mb-1">
+        <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800">
+          <span className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
             Patient &amp; Active DB Meds
           </span>
-          <p className="font-bold text-slate-900">
+          <p className="font-bold text-slate-900 dark:text-slate-50">
             {patient?.name || "Ammi (Salma Bibi)"} ({patient?.age || 64}y)
           </p>
-          <p className="text-slate-600 mt-1">
+          <p className="text-slate-600 dark:text-slate-300 mt-1">
             <strong>Allergies:</strong> {patient?.allergies.join(", ") || "None"}
           </p>
-          <p className="text-slate-700 mt-1">
+          <p className="text-slate-700 dark:text-slate-300 mt-1">
             <strong>Active:</strong> {activeMedsList.join(", ") || "None"}
           </p>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200">
-          <span className="font-bold uppercase tracking-wider text-rose-700 flex items-center gap-1 mb-1">
+        <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70">
+          <span className="font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-1 mb-1">
             <ShieldAlert className="w-3.5 h-3.5" />
             Interactions ({interactions.length})
           </span>
           {interactions.length === 0 ? (
-            <p className="text-slate-600">No cross-drug conflicts detected.</p>
+            <p className="text-slate-600 dark:text-slate-400">No cross-drug conflicts detected.</p>
           ) : (
-            <ul className="space-y-1 text-rose-900 font-medium">
+            <ul className="space-y-1 text-rose-900 dark:text-rose-100 font-medium">
               {interactions.map((inter, idx) => (
                 <li key={idx}>
                   <strong>[{inter.severity}]</strong> {inter.drugsInvolved.join(" + ")}
@@ -141,14 +141,14 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
           )}
         </div>
 
-        <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
-          <span className="font-bold uppercase tracking-wider text-amber-800 block mb-1">
+        <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70">
+          <span className="font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block mb-1">
             Red-Flag Symptoms ({redFlags.length})
           </span>
           {redFlags.length === 0 ? (
-            <p className="text-slate-600">No urgent emergency warning flags.</p>
+            <p className="text-slate-600 dark:text-slate-400">No urgent emergency warning flags.</p>
           ) : (
-            <ul className="space-y-1 text-amber-950 font-medium">
+            <ul className="space-y-1 text-amber-950 dark:text-amber-100 font-medium">
               {redFlags.map((flag, idx) => (
                 <li key={idx}>
                   <strong>[{flag.level}]</strong> {flag.title[language] || flag.title.en}

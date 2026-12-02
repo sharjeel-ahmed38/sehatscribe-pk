@@ -32,15 +32,15 @@ function SehatScribeShell() {
       </main>
 
       {/* Medical Disclaimer & Clinical Footer */}
-      <footer className="bg-white/80 backdrop-blur-sm border-t border-slate-200/80 py-6 mt-12">
+      <footer className="bg-white/80 dark:bg-slate-950/85 backdrop-blur-sm border-t border-slate-200/80 dark:border-slate-800 py-6 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-2">
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-slate-600">
-            <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
             <span>
-              <strong className="text-slate-800">Medical Disclaimer:</strong> SehatScribe PK is an AI assistive clinical scribe powered by Google Gemini. Always consult a licensed physician before changing prescribed medications.
+              <strong className="text-slate-800 dark:text-slate-100">Medical Disclaimer:</strong> SehatScribe PK is an AI assistive clinical scribe powered by Google Gemini. Always consult a licensed physician before changing prescribed medications.
             </span>
           </div>
-          <p className="text-[11px] text-slate-400 font-medium">
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
             DevFest Pakistan 2026 Buildathon (&quot;Agents of Change&quot;) • Google Cloud &amp; Gemini Multimodal Intelligence
           </p>
         </div>

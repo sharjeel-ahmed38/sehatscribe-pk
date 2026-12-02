@@ -14,9 +14,33 @@ export interface ClinicalAuditLogEntry {
 export interface PrescriptionDiffItem {
   medicineName: string;
   strength: string;
-  status: "new" | "changed" | "continued" | "duplicate_therapy";
+  status:
+    | "added"
+    | "removed"
+    | "dosage_increased"
+    | "dosage_decreased"
+    | "frequency_changed"
+    | "continued"
+    | "duplicate_therapy"
+    | "new"
+    | "changed";
   previousReference?: string;
   notes: string;
+}
+
+export interface ExtractionValidationIssue {
+  medicineIndex: number;
+  medicineName: string;
+  code: "MISSING_DOSAGE" | "MISSING_FREQUENCY" | "LOW_CONFIDENCE" | "UNUSUAL_DURATION";
+  severity: "warning" | "error";
+  message: string;
+}
+
+export interface ExtractionValidationSummary {
+  status: "passed" | "needs_review";
+  issueCount: number;
+  issues: ExtractionValidationIssue[];
+  checkedAt: string;
 }
 
 export interface PharmacistReviewMeta {
@@ -99,8 +123,10 @@ export interface DrugInteraction {
   category?: "interaction" | "allergy" | "duplicate_therapy";
   drugsInvolved: string[];
   clinicalReason: string;
+  mechanism?: string;
   whyThisAlert?: string;
   evidenceSource?: string;
+  recommendedAction?: string;
   recommendation: {
     en: string;
     roman_urdu: string;
@@ -147,6 +173,8 @@ export interface TelemetryInfo {
   totalDurationMs: number;
   stepsCompleted: number;
   totalSteps: number;
+  isCachedFallback?: boolean;
+  fallbackNotice?: string;
 }
 
 export interface DocumentAnalysisResult {
@@ -179,7 +207,9 @@ export interface DocumentAnalysisResult {
   rawAnalysisTimestamp: string;
   thumbnailBase64?: string;
   telemetry?: TelemetryInfo;
+  prescriptionVersion?: string;
   prescriptionDiff?: PrescriptionDiffItem[];
+  validation?: ExtractionValidationSummary;
   pharmacistReview?: PharmacistReviewMeta;
 }
 
@@ -214,6 +244,8 @@ export interface ChatMessage {
   timestamp: string;
   agentTraces?: AgentStepTrace[];
   actionExecuted?: ChatActionExecuted;
+  isCachedFallback?: boolean;
+  fallbackNotice?: string;
 }
 
 export interface AppDatabase {

@@ -15,7 +15,12 @@ import {
 import { createSamplePrescriptionCanvas, createSampleLabReportCanvas } from "@/lib/sampleCanvases";
 
 interface DemoUploadBarProps {
-  onImageSelected: (base64: string, mimeType: string, label: string) => void;
+  onImageSelected: (
+    base64: string,
+    mimeType: string,
+    label: string,
+    sampleHint?: "sample_1_rx" | "sample_2_lab"
+  ) => void;
   isAnalyzing: boolean;
 }
 
@@ -82,7 +87,8 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
       onImageSelected(
         base64,
         "image/png",
-        "Sample 1: Handwritten Prescription (Dr. Kamran — Augmentin, Risek, Brufen)"
+        "Sample 1: Handwritten Prescription (Dr. Kamran — Augmentin, Risek, Brufen)",
+        "sample_1_rx"
       );
     } finally {
       setLoadingSample(false);
@@ -98,7 +104,8 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
       onImageSelected(
         base64,
         "image/png",
-        "Sample 2: Chughtai Lab Report (HbA1c 8.6% Critical, Hemoglobin 9.6 g/dL Low)"
+        "Sample 2: Chughtai Lab Report (HbA1c 8.6% Critical, Hemoglobin 9.6 g/dL Low)",
+        "sample_2_lab"
       );
     } finally {
       setLoadingSample(false);
@@ -152,18 +159,18 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
   };
 
   return (
-    <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
+    <section className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-[11px] font-bold uppercase tracking-wider border border-teal-200">
-            <Sparkles className="w-3.5 h-3.5 text-teal-600" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 text-[11px] font-bold uppercase tracking-wider border border-teal-200 dark:border-teal-800/70">
+            <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
             1-Click Clinical Sandbox &amp; Upload
           </span>
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1.5 tracking-tight">
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-50 mt-1.5 tracking-tight">
             Analyze a Prescription or Lab Report
           </h2>
         </div>
-        <p className="text-xs text-slate-500 font-medium">
+        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
           Auto-cross-checked against Ammi&apos;s active DB profile (Glucophage + Loprin)
         </p>
       </div>
@@ -177,26 +184,26 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
           onClick={loadSample1}
           className={`md:col-span-4 text-start rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3 group disabled:opacity-50 ${
             selectedCase === "prescription"
-              ? "bg-teal-50/70 border-teal-500 shadow-sm ring-2 ring-teal-500/20"
-              : "bg-slate-50/60 border-slate-200/80 hover:bg-white hover:border-teal-300 hover:shadow-md hover:-translate-y-0.5"
+              ? "bg-teal-50/70 dark:bg-teal-950/50 border-teal-500 shadow-sm ring-2 ring-teal-500/20"
+              : "bg-slate-50/60 dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-800/80 hover:border-teal-300 dark:hover:border-teal-700 hover:shadow-md hover:-translate-y-0.5"
           }`}
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-teal-700 shadow-xs">
+            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-teal-700 dark:text-teal-400 shadow-xs">
               <FileText className="w-5 h-5" />
             </div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800/70">
               <ShieldAlert className="w-3 h-3" />
               Drug Interaction Test
             </span>
           </div>
 
           <div>
-            <h3 className="font-bold text-slate-900 text-sm flex items-center justify-between gap-1">
+            <h3 className="font-bold text-slate-900 dark:text-slate-50 text-sm flex items-center justify-between gap-1">
               <span>Sample 1: Handwritten Rx</span>
-              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 transition-colors shrink-0" />
+              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors shrink-0" />
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Dr. Kamran • Augmentin 625mg, Risek 40mg &amp; Brufen 400mg (Loprin conflict)
             </p>
           </div>
@@ -209,26 +216,26 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
           onClick={loadSample2}
           className={`md:col-span-4 text-start rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3 group disabled:opacity-50 ${
             selectedCase === "lab_report"
-              ? "bg-sky-50/70 border-sky-500 shadow-sm ring-2 ring-sky-500/20"
-              : "bg-slate-50/60 border-slate-200/80 hover:bg-white hover:border-sky-300 hover:shadow-md hover:-translate-y-0.5"
+              ? "bg-sky-50/70 dark:bg-sky-950/50 border-sky-500 shadow-sm ring-2 ring-sky-500/20"
+              : "bg-slate-50/60 dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-800/80 hover:border-sky-300 dark:hover:border-sky-700 hover:shadow-md hover:-translate-y-0.5"
           }`}
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-sky-700 shadow-xs">
+            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-sky-700 dark:text-sky-400 shadow-xs">
               <FlaskConical className="w-5 h-5" />
             </div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70">
               <Activity className="w-3 h-3" />
               Abnormal HbA1c
             </span>
           </div>
 
           <div>
-            <h3 className="font-bold text-slate-900 text-sm flex items-center justify-between gap-1">
+            <h3 className="font-bold text-slate-900 dark:text-slate-50 text-sm flex items-center justify-between gap-1">
               <span>Sample 2: Chughtai Lab</span>
-              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-sky-700 transition-colors shrink-0" />
+              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-sky-700 dark:group-hover:text-sky-300 transition-colors shrink-0" />
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Biochemistry &amp; CBC • HbA1c 8.6%, FBS 192 mg/dL &amp; Hemoglobin 9.6 g/dL
             </p>
           </div>
@@ -244,17 +251,17 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
           onDrop={handleDrop}
           className={`md:col-span-4 rounded-2xl p-4 border-2 border-dashed transition-all flex flex-col justify-between gap-3 ${
             isDragging
-              ? "border-teal-600 bg-teal-50/70"
-              : "border-slate-300/90 bg-slate-50/40 hover:border-teal-500/70 hover:bg-teal-50/30"
+              ? "border-teal-600 bg-teal-50/70 dark:bg-teal-950/50"
+              : "border-slate-300/90 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-950/50 hover:border-teal-500/70 dark:hover:border-teal-600 hover:bg-teal-50/30 dark:hover:bg-teal-950/30"
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 shadow-xs shrink-0">
-              <Upload className="w-5 h-5 text-teal-700" />
+            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 shadow-xs shrink-0">
+              <Upload className="w-5 h-5 text-teal-700 dark:text-teal-400" />
             </div>
             <div className="min-w-0">
-              <p className="font-bold text-slate-900 text-sm">Upload Rx or Lab Photo</p>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="font-bold text-slate-900 dark:text-slate-50 text-sm">Upload Rx or Lab Photo</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Drop PNG, JPEG, or WEBP (auto-resized &gt;3.5MB)
               </p>
             </div>
@@ -273,8 +280,8 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
               />
             </label>
 
-            <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/90 cursor-pointer transition-colors">
-              <Camera className="w-3.5 h-3.5 text-teal-700" />
+            <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 cursor-pointer transition-colors">
+              <Camera className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
               <span>Camera</span>
               <input
                 type="file"
@@ -290,7 +297,7 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
       </div>
 
       {uploadError && (
-        <div className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+        <div className="mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{uploadError}</span>
         </div>

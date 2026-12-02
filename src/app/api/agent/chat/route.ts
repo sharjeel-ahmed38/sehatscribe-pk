@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { formatActionableGeminiError, generateContentWithFallback } from "@/lib/gemini";
+import { formatActionableGeminiError, generateContentWithFallback, isRateLimitedFailure } from "@/lib/gemini";
 import { SehatDatabase } from "@/lib/db";
 import { AgentTools } from "@/lib/agentTools";
+import { buildRateLimitedChatFallback, RATE_LIMIT_BADGE_TEXT } from "@/lib/sampleFallback";
 import { ChatActionExecuted, ChatMessage, Language } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -248,6 +249,7 @@ Doc Context: ${compactContext ? JSON.stringify(compactContext) : "None"}.
 Keep reply warm, safe, accurate, under 120 words, and never contradict high-risk allergy/interaction alerts.`;
 
     let replyText = "";
+    let isCachedFallback = false;
     try {
       const { response } = await generateContentWithFallback({
         config: {
@@ -262,9 +264,15 @@ Keep reply warm, safe, accurate, under 120 words, and never contradict high-risk
       });
       replyText = (response.text || "").trim();
     } catch (genErr) {
-      const actionableError = formatActionableGeminiError(genErr);
-      console.error("Gemini chat error:", genErr);
-      return NextResponse.json({ error: actionableError }, { status: 502 });
+      if (isRateLimitedFailure(genErr)) {
+        console.warn("All live Gemini keys/models rate-limited on chat; serving clinical context fallback:", genErr);
+        replyText = buildRateLimitedChatFallback(message.trim(), lang, patient, documentContext);
+        isCachedFallback = true;
+      } else {
+        const actionableError = formatActionableGeminiError(genErr);
+        console.error("Gemini chat error:", genErr);
+        return NextResponse.json({ error: actionableError }, { status: 502 });
+      }
     }
 
     if (!replyText) {
@@ -279,7 +287,10 @@ Keep reply warm, safe, accurate, under 120 words, and never contradict high-risk
       role: "assistant",
       content: replyText,
       language: lang,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      ...(isCachedFallback
+        ? { isCachedFallback: true, fallbackNotice: RATE_LIMIT_BADGE_TEXT }
+        : {})
     };
 
     SehatDatabase.appendChatMessage(patientId, {

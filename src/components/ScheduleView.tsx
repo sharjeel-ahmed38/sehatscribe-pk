@@ -56,28 +56,28 @@ export const ScheduleView: React.FC = () => {
       urdu: "صبح (ناشتہ)",
       time: "8:00 AM – 10:00 AM",
       icon: Sun,
-      accent: "bg-amber-50 text-amber-700 border-amber-200"
+      accent: "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/70"
     },
     dopehar: {
       name: "Dopehar (Afternoon)",
       urdu: "دوپہر (کھانا)",
       time: "1:00 PM – 2:30 PM",
       icon: Sun,
-      accent: "bg-orange-50 text-orange-700 border-orange-200"
+      accent: "bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800/70"
     },
     shaam: {
       name: "Shaam (Evening)",
       urdu: "شام (عصر)",
       time: "5:00 PM – 6:30 PM",
       icon: Sunset,
-      accent: "bg-purple-50 text-purple-700 border-purple-200"
+      accent: "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800/70"
     },
     raat: {
       name: "Raat (Night)",
       urdu: "رات (سونے سے قبل)",
       time: "8:30 PM – 10:00 PM",
       icon: Moon,
-      accent: "bg-slate-900 text-indigo-300 border-slate-800"
+      accent: "bg-slate-900 dark:bg-slate-950 text-indigo-300 border-slate-800"
     }
   };
 
@@ -117,26 +117,26 @@ export const ScheduleView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Adherence Progress Ring & Share Bar */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800/70">
             Daily Routine Tracker • DB-Backed
           </span>
-          <h2 className="text-xl font-extrabold text-slate-900 mt-2 tracking-tight">
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-50 mt-2 tracking-tight">
             {language === "urdu"
               ? "امی کا روزانہ ادویاتی شیڈول اور یاد دہانی"
               : language === "roman_urdu"
               ? "Ammi Ka Rozana Dawai Schedule"
               : "Daily Medication Schedule & Adherence"}
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Tap &quot;Mark Taken&quot; after each dose to update Ammi&apos;s live adherence ring.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
           {/* Circular SVG Adherence Progress Ring */}
-          <div className="flex items-center gap-3.5 bg-slate-50/80 px-4 py-2.5 rounded-2xl border border-slate-200/80">
+          <div className="flex items-center gap-3.5 bg-slate-50/80 dark:bg-slate-950/70 px-4 py-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800">
             <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
               <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
                 <circle
@@ -145,7 +145,7 @@ export const ScheduleView: React.FC = () => {
                   r="22"
                   stroke="currentColor"
                   strokeWidth="5"
-                  className="text-slate-200"
+                  className="text-slate-200 dark:text-slate-800"
                   fill="transparent"
                 />
                 <circle
@@ -155,21 +155,21 @@ export const ScheduleView: React.FC = () => {
                   stroke="currentColor"
                   strokeWidth="5"
                   strokeLinecap="round"
-                  className="text-teal-600 transition-all duration-500"
+                  className="text-teal-600 dark:text-teal-400 transition-all duration-500"
                   fill="transparent"
                   strokeDasharray={138.2}
                   strokeDashoffset={138.2 - (138.2 * adherence) / 100}
                 />
               </svg>
-              <span className="absolute text-xs font-black text-slate-900 font-mono">
+              <span className="absolute text-xs font-black text-slate-900 dark:text-slate-50 font-mono">
                 {adherence}%
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider block">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider block">
                 Adherence
               </span>
-              <span className="text-sm font-extrabold text-slate-900">
+              <span className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                 {takenCount} of {total} Doses
               </span>
             </div>
@@ -188,9 +188,9 @@ export const ScheduleView: React.FC = () => {
             <button
               onClick={handlePrint}
               type="button"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200/90 transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs border border-slate-200/90 dark:border-slate-700 transition-colors"
             >
-              <Printer className="w-4 h-4 text-slate-600" />
+              <Printer className="w-4 h-4 text-slate-600 dark:text-slate-300" />
               <span>Print Chart</span>
             </button>
           </div>
@@ -210,13 +210,13 @@ export const ScheduleView: React.FC = () => {
               key={slotKey}
               className={`rounded-2xl p-5 border shadow-sm hover:shadow-md transition-all ${
                 isNight
-                  ? "bg-slate-900 text-white border-slate-800"
-                  : "bg-white border-slate-200/80"
+                  ? "bg-slate-900 dark:bg-slate-950 text-white border-slate-800"
+                  : "bg-white dark:bg-slate-900/90 text-slate-900 dark:text-slate-50 border-slate-200/80 dark:border-slate-800"
               }`}
             >
               <div
                 className={`flex items-center justify-between pb-3.5 border-b mb-4 ${
-                  isNight ? "border-slate-800" : "border-slate-100"
+                  isNight ? "border-slate-800" : "border-slate-100 dark:border-slate-800"
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -227,7 +227,7 @@ export const ScheduleView: React.FC = () => {
                     <h3 className="font-bold text-base leading-tight">
                       {language === "urdu" ? cfg.urdu : cfg.name}
                     </h3>
-                    <span className={`text-xs font-mono ${isNight ? "text-slate-400" : "text-slate-500"}`}>
+                    <span className={`text-xs font-mono ${isNight ? "text-slate-400" : "text-slate-500 dark:text-slate-400"}`}>
                       {cfg.time}
                     </span>
                   </div>
@@ -236,7 +236,7 @@ export const ScheduleView: React.FC = () => {
                   className={`text-xs px-2.5 py-1 rounded-full font-bold border shrink-0 ${
                     isNight
                       ? "bg-teal-500/20 text-teal-300 border-teal-500/30"
-                      : "bg-teal-50 text-teal-800 border-teal-200"
+                      : "bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800/70"
                   }`}
                 >
                   {items.length} Meds
@@ -244,7 +244,7 @@ export const ScheduleView: React.FC = () => {
               </div>
 
               {items.length === 0 ? (
-                <p className={`text-xs italic py-6 text-center ${isNight ? "text-slate-400" : "text-slate-400"}`}>
+                <p className={`text-xs italic py-6 text-center ${isNight ? "text-slate-400" : "text-slate-400 dark:text-slate-500"}`}>
                   No medicines scheduled for this slot.
                 </p>
               ) : (
@@ -256,10 +256,10 @@ export const ScheduleView: React.FC = () => {
                         item.taken
                           ? isNight
                             ? "bg-slate-800/60 border-emerald-500/30"
-                            : "bg-emerald-50/60 border-emerald-200"
+                            : "bg-emerald-50/60 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70"
                           : isNight
-                          ? "bg-slate-800 border-slate-700"
-                          : "bg-slate-50/70 border-slate-200/80 hover:border-teal-300"
+                          ? "bg-slate-800 dark:bg-slate-900 border-slate-700 dark:border-slate-800"
+                          : "bg-slate-50/70 dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -275,8 +275,8 @@ export const ScheduleView: React.FC = () => {
                             <span
                               className={`text-[11px] px-2 py-0.5 rounded-md font-bold ${
                                 isNight
-                                  ? "bg-slate-700 text-slate-200"
-                                  : "bg-white text-slate-700 border border-slate-200"
+                                  ? "bg-slate-700 dark:bg-slate-800 text-slate-200"
+                                  : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                               }`}
                             >
                               {item.dosage}
@@ -285,7 +285,7 @@ export const ScheduleView: React.FC = () => {
 
                           <span
                             className={`inline-flex items-center gap-1 text-[11px] font-semibold mt-1.5 ${
-                              isNight ? "text-amber-300" : "text-amber-700"
+                              isNight ? "text-amber-300" : "text-amber-700 dark:text-amber-300"
                             }`}
                           >
                             <Coffee className="w-3 h-3" />
@@ -294,7 +294,7 @@ export const ScheduleView: React.FC = () => {
                               : "After Food (Khanay ke Baad)"}
                           </span>
 
-                          <p className={`text-xs mt-1 leading-relaxed ${isNight ? "text-slate-300" : "text-slate-600"}`}>
+                          <p className={`text-xs mt-1 leading-relaxed ${isNight ? "text-slate-300" : "text-slate-600 dark:text-slate-300"}`}>
                             {language === "urdu"
                               ? item.instructionsUrdu
                               : language === "roman_urdu"
@@ -319,7 +319,7 @@ export const ScheduleView: React.FC = () => {
                             ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 shadow-xs"
                             : isNight
                             ? "bg-teal-600 hover:bg-teal-500 text-white border-teal-500"
-                            : "bg-white hover:bg-teal-50 text-teal-800 border-teal-300 shadow-2xs"
+                            : "bg-white dark:bg-slate-900 hover:bg-teal-50 dark:hover:bg-teal-950/60 text-teal-800 dark:text-teal-200 border-teal-300 dark:border-teal-800 shadow-2xs"
                         }`}
                       >
                         <Check className="w-4 h-4" />

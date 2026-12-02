@@ -41,6 +41,12 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   }, [language]);
 
   useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("dark", highContrast);
+    }
+  }, [highContrast]);
+
+  useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const synth = window.speechSynthesis;
     const loadVoices = () => {
