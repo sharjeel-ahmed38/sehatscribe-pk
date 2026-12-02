@@ -4,9 +4,17 @@ import {
   findPakistaniGenericsForMed,
   detectInteractions,
   detectAllergyConflicts,
-  detectDuplicateTherapy
+  detectDuplicateTherapy,
+  comparePrescriptionWithHistory
 } from "./pakistaniData";
-import { DocumentAnalysisResult, AgentStepTrace, MedicationScheduleItem, ActiveMedication, DrugInteraction } from "./types";
+import {
+  DocumentAnalysisResult,
+  AgentStepTrace,
+  MedicationScheduleItem,
+  ActiveMedication,
+  DrugInteraction,
+  PrescriptionDiffItem
+} from "./types";
 
 type DailySlot = "subah" | "dopehar" | "shaam" | "raat";
 
@@ -249,6 +257,20 @@ CRITICAL RULES:
     return [...allergyAlerts, ...interactionAlerts, ...duplicateAlerts];
   },
 
+  // Tool 2b: Longitudinal Prescription Comparison vs Patient's Active DB Meds
+  compare_prescription_with_history: (
+    patientId: string,
+    extractedMedicines?: DocumentAnalysisResult["medicines"]
+  ): PrescriptionDiffItem[] => {
+    if (!extractedMedicines || extractedMedicines.length === 0) return [];
+    const patient = SehatDatabase.getPatientById(patientId);
+    const existingMeds = patient?.activeMedications || [];
+    return comparePrescriptionWithHistory(
+      extractedMedicines.map((m) => ({ name: m.name, strength: m.strength })),
+      existingMeds.map((m) => ({ name: m.name, dosage: m.dosage }))
+    );
+  },
+
   // Tool 3: Find Pakistani Generics & Calculate PKR Savings
   find_pakistani_generics: (medicines: { name: string; strength?: string }[]) => {
     const results = [];
@@ -460,6 +482,7 @@ CRITICAL RULES:
       return null;
     }
 
+    const previousMed = existing.medicines[medicineIndex];
     const updatedMedicines = existing.medicines.map((med, idx) =>
       idx === medicineIndex
         ? {
@@ -472,6 +495,7 @@ CRITICAL RULES:
     );
 
     const medNames = updatedMedicines.map((m) => m.name);
+    const prescriptionDiff = AgentTools.compare_prescription_with_history(patientId, updatedMedicines);
     const detectedInteractions = AgentTools.check_drug_interactions(medNames, patientId);
     const genericMatches = AgentTools.find_pakistani_generics(
       updatedMedicines.map((m) => ({ name: m.name, strength: m.strength }))
@@ -503,10 +527,20 @@ CRITICAL RULES:
       redFlags: triage.redFlags,
       doctorQuestions: triage.doctorQuestions,
       summary: finalSummary,
-      totalMonthlySavingsPKR: genericMatches.totalMonthlySavingsPKR
+      totalMonthlySavingsPKR: genericMatches.totalMonthlySavingsPKR,
+      prescriptionDiff
     };
 
     SehatDatabase.saveRecord(updatedRecord);
+    SehatDatabase.appendAuditLog({
+      id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      recordId,
+      patientId,
+      actorRole: "pharmacist",
+      action: "edited_medicine",
+      summary: `Corrected "${previousMed.name} ${previousMed.strength}" → "${newName.trim()} ${newStrength.trim()}". Re-ran safety (${detectedInteractions.length} alerts).`,
+      timestamp: new Date().toISOString()
+    });
     AgentTools.save_medication_schedule(patientId, [updatedMedicines[medicineIndex]]);
     return updatedRecord;
   }

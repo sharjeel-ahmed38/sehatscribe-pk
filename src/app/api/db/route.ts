@@ -25,11 +25,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ metrics: SehatDatabase.getImpactMetrics() });
   }
 
+  if (type === "auditLogs") {
+    return NextResponse.json({ auditLogs: SehatDatabase.getAuditLogs(patientId) });
+  }
+
   return NextResponse.json({
     patients: SehatDatabase.getPatients(),
     records: SehatDatabase.getRecords(patientId),
     schedules: SehatDatabase.getSchedule(patientId),
-    impact: SehatDatabase.getImpactMetrics()
+    impact: SehatDatabase.getImpactMetrics(),
+    auditLogs: SehatDatabase.getAuditLogs(patientId)
   });
 }
 
@@ -45,7 +50,8 @@ export async function POST(req: NextRequest) {
       medicineIndex,
       newName,
       newStrength,
-      allergies
+      allergies,
+      reviewerName
     } = body;
 
     if (action === "toggleSchedule" && scheduleId) {
@@ -84,7 +90,27 @@ export async function POST(req: NextRequest) {
       if (!updatedRecord) {
         return NextResponse.json({ error: "Record or medicine entry not found" }, { status: 404 });
       }
-      return NextResponse.json({ success: true, record: updatedRecord });
+      return NextResponse.json({
+        success: true,
+        record: updatedRecord,
+        auditLogs: SehatDatabase.getAuditLogs(patientId)
+      });
+    }
+
+    if (action === "approveRecord" && typeof recordId === "string") {
+      const approved = SehatDatabase.approveRecordSignOff(
+        recordId,
+        patientId,
+        typeof reviewerName === "string" && reviewerName.trim() ? reviewerName.trim() : "Dr. Ayesha Khan, PharmD"
+      );
+      if (!approved) {
+        return NextResponse.json({ error: "Record not found" }, { status: 404 });
+      }
+      return NextResponse.json({
+        success: true,
+        record: approved,
+        auditLogs: SehatDatabase.getAuditLogs(patientId)
+      });
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });

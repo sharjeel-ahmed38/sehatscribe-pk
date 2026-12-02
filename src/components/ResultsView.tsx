@@ -14,7 +14,10 @@ import {
   Check,
   X,
   AlertTriangle,
-  Coins
+  Coins,
+  ChevronDown,
+  ChevronUp,
+  GitCompare
 } from "lucide-react";
 import { DocumentAnalysisResult } from "@/lib/types";
 import { TTSButton } from "./TTSButton";
@@ -34,6 +37,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
   const [editStrength, setEditStrength] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [expandedAlertIdx, setExpandedAlertIdx] = useState<number | null>(0);
 
   const isUrdu = language === "urdu";
   const isRoman = language === "roman_urdu";
@@ -138,54 +142,72 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
           </div>
 
           <div className="space-y-3">
-            {interactions.map((inter, i) => (
-              <div
-                key={`inter-${i}`}
-                className="bg-white rounded-2xl p-4 border border-rose-200/90 shadow-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
-                      inter.severity === "HIGH"
-                        ? "bg-rose-50 text-rose-700 border-rose-200"
-                        : inter.severity === "MEDIUM"
-                        ? "bg-amber-50 text-amber-800 border-amber-200"
-                        : "bg-slate-100 text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    {inter.severity} RISK
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
-                    {inter.category === "allergy"
-                      ? "Allergy Conflict"
-                      : inter.category === "duplicate_therapy"
-                      ? "Duplicate Therapy"
-                      : "Drug Interaction"}
-                  </span>
-                  <span className="font-bold text-slate-900 text-sm">
-                    {inter.drugsInvolved.join(" + ")}
-                  </span>
-                </div>
-                <p className="text-sm text-slate-700 mt-2 leading-relaxed">{inter.clinicalReason}</p>
+            {interactions.map((inter, i) => {
+              const isAlertExpanded = expandedAlertIdx === i;
+              return (
+                <div
+                  key={`inter-${i}`}
+                  className="bg-white rounded-2xl p-4 border border-rose-200/90 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                          inter.severity === "HIGH"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : inter.severity === "MEDIUM"
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : "bg-slate-100 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        {inter.severity} RISK
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                        {inter.category === "allergy"
+                          ? "Allergy Conflict"
+                          : inter.category === "duplicate_therapy"
+                          ? "Duplicate Therapy"
+                          : "Drug Interaction"}
+                      </span>
+                      <span className="font-bold text-slate-900 text-sm">
+                        {inter.drugsInvolved.join(" + ")}
+                      </span>
+                    </div>
 
-                {inter.whyThisAlert && (
-                  <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
-                    <span className="font-bold uppercase tracking-wider text-teal-800 block">
-                      Explainable AI — Why this alert?
-                    </span>
-                    <p className="text-slate-700 leading-relaxed">{inter.whyThisAlert}</p>
-                    {inter.evidenceSource && (
-                      <p className="text-[11px] text-slate-500 font-mono">Source: {inter.evidenceSource}</p>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedAlertIdx(isAlertExpanded ? null : i)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors"
+                    >
+                      <span>Clinical Reasoning (Explainable AI)</span>
+                      {isAlertExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
                   </div>
-                )}
 
-                <p className="text-xs sm:text-sm font-semibold text-rose-900 mt-2.5 bg-rose-50/80 p-3 rounded-xl border border-rose-200/80">
-                  <span className="font-bold">Recommendation: </span>
-                  {inter.recommendation[language] || inter.recommendation.en}
-                </p>
-              </div>
-            ))}
+                  {isAlertExpanded && (
+                    <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold uppercase tracking-wider text-teal-800">
+                          Why this alert? ({inter.severity} Severity)
+                        </span>
+                        {inter.evidenceSource && (
+                          <span className="text-[11px] text-slate-500 font-mono">{inter.evidenceSource}</span>
+                        )}
+                      </div>
+                      <p className="text-slate-800 leading-relaxed font-medium">{inter.clinicalReason}</p>
+                      {inter.whyThisAlert && (
+                        <p className="text-slate-600 leading-relaxed">{inter.whyThisAlert}</p>
+                      )}
+                    </div>
+                  )}
+
+                  <p className="text-xs sm:text-sm font-semibold text-rose-900 mt-2.5 bg-rose-50/80 p-3 rounded-xl border border-rose-200/80">
+                    <span className="font-bold">Recommended Action: </span>
+                    {inter.recommendation[language] || inter.recommendation.en}
+                  </p>
+                </div>
+              );
+            })}
 
             {redFlags.map((flag, idx) => (
               <div
@@ -640,6 +662,70 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Prescription Diff & Longitudinal Comparison Card */}
+      {record.prescriptionDiff && record.prescriptionDiff.length > 0 && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/80">
+                <GitCompare className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-900 text-base">
+                  Prescription Diff &amp; Longitudinal Comparison
+                </h4>
+                <p className="text-xs text-slate-500">
+                  Compared against patient&apos;s previous active medications in DB
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {record.prescriptionDiff.map((diff, idx) => {
+              const badgeStyle =
+                diff.status === "duplicate_therapy"
+                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                  : diff.status === "changed"
+                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                  : diff.status === "continued"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-sky-50 text-sky-700 border-sky-200";
+              const badgeLabel =
+                diff.status === "duplicate_therapy"
+                  ? "Duplicate Therapy"
+                  : diff.status === "changed"
+                  ? "Changed"
+                  : diff.status === "continued"
+                  ? "Continued"
+                  : "New";
+
+              return (
+                <div
+                  key={`diff-${idx}`}
+                  className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900 text-sm">
+                      {diff.medicineName} {diff.strength}
+                    </span>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${badgeStyle}`}>
+                      {badgeLabel}
+                    </span>
+                  </div>
+                  {diff.previousReference && (
+                    <p className="text-[11px] font-mono text-slate-500">
+                      Prior Active: {diff.previousReference}
+                    </p>
+                  )}
+                  <p className="text-slate-600 leading-relaxed">{diff.notes}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

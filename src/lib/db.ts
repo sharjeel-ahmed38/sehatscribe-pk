@@ -1,7 +1,14 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { AppDatabase, PatientProfile, DocumentAnalysisResult, MedicationScheduleItem, ChatMessage } from "./types";
+import {
+  AppDatabase,
+  PatientProfile,
+  DocumentAnalysisResult,
+  MedicationScheduleItem,
+  ChatMessage,
+  ClinicalAuditLogEntry
+} from "./types";
 
 function getTmpDbPath(): string {
   const tmpBase = fs.existsSync("/tmp") ? "/tmp" : os.tmpdir();
@@ -32,7 +39,7 @@ const DEFAULT_PATIENT_SALMA: PatientProfile = {
   relationship: "Mother",
   age: 64,
   gender: "female",
-  allergies: ["Penicillin", "Sulfa (Sulfonamides)"],
+  allergies: ["Sulfa Drugs", "Penicillin sensitivity (mild)"],
   chronicConditions: ["Type 2 Diabetes Mellitus", "Hypertension", "Mild Osteoarthritis"],
   activeMedications: [
     {
@@ -219,7 +226,8 @@ function seedDatabase(): AppDatabase {
           timestamp: "2026-02-01T12:00:00.000Z"
         }
       ]
-    }
+    },
+    auditLogs: []
   };
 }
 
@@ -253,6 +261,9 @@ export class SehatDatabase {
         const seeded = seedDatabase();
         this.writeRaw(seeded);
         return seeded;
+      }
+      if (!Array.isArray(parsed.auditLogs)) {
+        parsed.auditLogs = [];
       }
       inMemoryFallbackDb = parsed;
       return parsed;
@@ -438,6 +449,58 @@ export class SehatDatabase {
     }
     db.chatHistory[patientId].push(message);
     this.writeRaw(db);
+  }
+
+  // Clinical Audit Log (Pharmacist HITL & Sign-offs)
+  static getAuditLogs(patientId?: string): ClinicalAuditLogEntry[] {
+    const db = this.readRaw();
+    const logs = db.auditLogs || [];
+    if (patientId) {
+      return logs.filter((l) => l.patientId === patientId);
+    }
+    return logs;
+  }
+
+  static appendAuditLog(entry: ClinicalAuditLogEntry): void {
+    const db = this.readRaw();
+    if (!Array.isArray(db.auditLogs)) {
+      db.auditLogs = [];
+    }
+    db.auditLogs.unshift(entry);
+    this.writeRaw(db);
+  }
+
+  static approveRecordSignOff(
+    recordId: string,
+    patientId: string,
+    reviewerName = "Dr. Ayesha Khan, PharmD"
+  ): DocumentAnalysisResult | null {
+    const db = this.readRaw();
+    const record = db.records.find((r) => r.id === recordId);
+    if (!record) return null;
+
+    const nowIso = new Date().toISOString();
+    record.pharmacistReview = {
+      status: "approved",
+      reviewedAt: nowIso,
+      reviewedBy: reviewerName
+    };
+
+    if (!Array.isArray(db.auditLogs)) {
+      db.auditLogs = [];
+    }
+    db.auditLogs.unshift({
+      id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      recordId,
+      patientId,
+      actorRole: "pharmacist",
+      action: "approved_signoff",
+      summary: `Pharmacist (${reviewerName}) approved & signed off clinical record ${recordId}.`,
+      timestamp: nowIso
+    });
+
+    this.writeRaw(db);
+    return record;
   }
 
   // Metrics for Impact Dashboard

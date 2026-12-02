@@ -1,11 +1,13 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { Language } from "./types";
+import { Language, UserRole } from "./types";
 
 interface AccessibilityContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
+  role: UserRole;
+  setRole: (role: UserRole) => void;
   highContrast: boolean;
   toggleHighContrast: () => void;
   elderlyMode: boolean;
@@ -23,6 +25,7 @@ const AccessibilityContext = createContext<AccessibilityContextType | undefined>
 
 export function AccessibilityProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguage] = useState<Language>("roman_urdu");
+  const [role, setRole] = useState<UserRole>("patient");
   const [highContrast, setHighContrast] = useState(false);
   const [elderlyMode, setElderlyMode] = useState(false);
   const [activePatientId, setActivePatientId] = useState("patient-ammi-salma");
@@ -30,7 +33,6 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   const [ttsNotice, setTtsNotice] = useState<string | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
 
-  // Direction sync based on language (Urdu script -> RTL)
   useEffect(() => {
     if (typeof document !== "undefined") {
       document.documentElement.dir = language === "urdu" ? "rtl" : "ltr";
@@ -38,7 +40,6 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     }
   }, [language]);
 
-  // Preload browser speechSynthesis voices safely (handles async voiceschanged on Chrome/Safari/Edge)
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const synth = window.speechSynthesis;
@@ -118,6 +119,8 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
       value={{
         language,
         setLanguage,
+        role,
+        setRole,
         highContrast,
         toggleHighContrast,
         elderlyMode,

@@ -21,7 +21,7 @@ export const WorkspaceView: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Patient Allergy Profile state (customizable tags persisted to DB)
-  const [allergies, setAllergies] = useState<string[]>(["Penicillin", "Sulfa (Sulfonamides)"]);
+  const [allergies, setAllergies] = useState<string[]>(["Sulfa Drugs", "Penicillin sensitivity (mild)"]);
   const [newAllergyInput, setNewAllergyInput] = useState("");
   const [savingAllergies, setSavingAllergies] = useState(false);
 

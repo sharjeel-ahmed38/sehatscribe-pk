@@ -1,4 +1,29 @@
 export type Language = "en" | "roman_urdu" | "urdu";
+export type UserRole = "patient" | "caregiver" | "pharmacist";
+
+export interface ClinicalAuditLogEntry {
+  id: string;
+  recordId: string;
+  patientId: string;
+  actorRole: "pharmacist" | "caregiver";
+  action: "edited_medicine" | "approved_signoff";
+  summary: string;
+  timestamp: string;
+}
+
+export interface PrescriptionDiffItem {
+  medicineName: string;
+  strength: string;
+  status: "new" | "changed" | "continued" | "duplicate_therapy";
+  previousReference?: string;
+  notes: string;
+}
+
+export interface PharmacistReviewMeta {
+  status: "pending_review" | "approved";
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
 
 export interface PatientProfile {
   id: string;
@@ -154,6 +179,8 @@ export interface DocumentAnalysisResult {
   rawAnalysisTimestamp: string;
   thumbnailBase64?: string;
   telemetry?: TelemetryInfo;
+  prescriptionDiff?: PrescriptionDiffItem[];
+  pharmacistReview?: PharmacistReviewMeta;
 }
 
 export interface AgentStepTrace {
@@ -194,4 +221,5 @@ export interface AppDatabase {
   records: DocumentAnalysisResult[];
   schedules: MedicationScheduleItem[];
   chatHistory: Record<string, ChatMessage[]>;
+  auditLogs?: ClinicalAuditLogEntry[];
 }

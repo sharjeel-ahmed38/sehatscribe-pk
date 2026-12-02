@@ -160,6 +160,7 @@ export async function POST(req: NextRequest) {
         });
 
         const newMedNames = extractedDoc.medicines?.map((m) => m.name) || [];
+        const prescriptionDiff = AgentTools.compare_prescription_with_history(patientId, extractedDoc.medicines);
         const detectedInteractions = AgentTools.check_drug_interactions(newMedNames, patientId);
         const t2Duration = Date.now() - t2Start;
 
@@ -171,9 +172,9 @@ export async function POST(req: NextRequest) {
           durationMs: t2Duration,
           details:
             detectedInteractions.length > 0
-              ? `Flagged ${detectedInteractions.length} clinical alert(s) (interactions/allergies/duplicates).`
-              : "No drug interactions, allergy conflicts, or duplicate therapies detected.",
-          output: { interactionsFound: detectedInteractions }
+              ? `Flagged ${detectedInteractions.length} clinical alert(s) (interactions/allergies/duplicates) & compared ${prescriptionDiff.length} item(s) against history.`
+              : `No conflicts detected; compared ${prescriptionDiff.length} item(s) against patient history.`,
+          output: { interactionsFound: detectedInteractions, prescriptionDiff }
         });
 
         // STEP 3: Clinical Safety & Pharmacist Agent - Find Pakistani Generics
@@ -322,7 +323,11 @@ export async function POST(req: NextRequest) {
           totalMonthlySavingsPKR: genericMatches.totalMonthlySavingsPKR,
           rawAnalysisTimestamp: new Date().toISOString(),
           thumbnailBase64: imageBase64.substring(0, 1000),
-          telemetry
+          telemetry,
+          prescriptionDiff,
+          pharmacistReview: {
+            status: "pending_review"
+          }
         };
 
         SehatDatabase.saveRecord(finalRecord);

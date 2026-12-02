@@ -314,13 +314,17 @@ export function detectDuplicateTherapy(
   for (const m of existingMedList) registerDrug(m, "Active DB");
 
   for (const [molecule, entries] of seenMolecules.entries()) {
-    // Flag only if there are >=2 entries AND at least one comes from the newly scanned Rx
     const hasNewRx = entries.some((e) => e.includes("(New Rx)"));
-    if (entries.length >= 2 && hasNewRx) {
+    const cleanBrands = entries.map((e) => e.replace(/ \(New Rx\)| \(Active DB\)/g, "").trim());
+    const distinctBrandRoots = new Set(cleanBrands.map((b) => b.toLowerCase().split(" ")[0]));
+    const newRxSameBrandCount = entries.filter((e) => e.includes("(New Rx)")).length;
+
+    // Flag if >=2 distinct brands share the same salt, OR same brand appears twice within the new prescription
+    if (hasNewRx && (distinctBrandRoots.size >= 2 || newRxSameBrandCount >= 2)) {
       alerts.push({
         severity: "MEDIUM",
         category: "duplicate_therapy",
-        drugsInvolved: entries.map((e) => e.replace(/ \(New Rx\)| \(Active DB\)/g, "").toUpperCase()),
+        drugsInvolved: cleanBrands.map((b) => b.toUpperCase()),
         clinicalReason: `Duplicate therapy detected for active ingredient "${molecule}". Taking two brands with the same active molecule risks accidental double-dosing and toxicity.`,
         whyThisAlert: `Both ${entries.join(" and ")} map to the same canonical molecule (${molecule}). Caregivers often unknowingly administer both brand names together.`,
         evidenceSource: "Active Ingredient Canonical Deduplication Engine",
@@ -334,4 +338,88 @@ export function detectDuplicateTherapy(
   }
 
   return alerts;
+}
+
+export interface PrescriptionDiffResult {
+  medicineName: string;
+  strength: string;
+  status: "new" | "changed" | "continued" | "duplicate_therapy";
+  previousReference?: string;
+  notes: string;
+}
+
+export function comparePrescriptionWithHistory(
+  extractedMeds: { name: string; strength?: string }[],
+  existingActiveMeds: { name: string; dosage?: string }[]
+): PrescriptionDiffResult[] {
+  if (!extractedMeds || extractedMeds.length === 0) return [];
+
+  const results: PrescriptionDiffResult[] = [];
+
+  for (const med of extractedMeds) {
+    const newName = med.name.trim();
+    const newStrength = (med.strength || "").trim();
+    const newGroup = findIngredientGroup(newName);
+    const newBrandRoot = newName.toLowerCase().split(" ")[0];
+
+    // Check against existing active medications in DB
+    let matchedExisting: { name: string; dosage?: string } | undefined;
+    let isSameBrand = false;
+
+    for (const prev of existingActiveMeds) {
+      const prevLower = prev.name.toLowerCase();
+      const prevRoot = prevLower.split(" ")[0];
+      const prevGroup = findIngredientGroup(prev.name);
+
+      if (prevLower.includes(newBrandRoot) || newName.toLowerCase().includes(prevRoot)) {
+        matchedExisting = prev;
+        isSameBrand = true;
+        break;
+      }
+      if (newGroup && prevGroup && newGroup.canonicalMolecule === prevGroup.canonicalMolecule) {
+        matchedExisting = prev;
+        isSameBrand = false;
+        break;
+      }
+    }
+
+    if (!matchedExisting) {
+      results.push({
+        medicineName: newName,
+        strength: newStrength,
+        status: "new",
+        notes: "Newly prescribed therapy not present in patient's prior active DB profile."
+      });
+    } else if (!isSameBrand) {
+      results.push({
+        medicineName: newName,
+        strength: newStrength,
+        status: "duplicate_therapy",
+        previousReference: `${matchedExisting.name} ${matchedExisting.dosage || ""}`.trim(),
+        notes: `Different Pakistani brand sharing same active molecule (${newGroup?.canonicalMolecule || "active salt"}) as existing ${matchedExisting.name}.`
+      });
+    } else {
+      const prevDosageNorm = (matchedExisting.dosage || "").toLowerCase().replace(/\s+/g, "");
+      const newDosageNorm = newStrength.toLowerCase().replace(/\s+/g, "");
+      if (prevDosageNorm && newDosageNorm && prevDosageNorm !== newDosageNorm) {
+        results.push({
+          medicineName: newName,
+          strength: newStrength,
+          status: "changed",
+          previousReference: `${matchedExisting.name} ${matchedExisting.dosage || ""}`.trim(),
+          notes: `Dosage strength changed from ${matchedExisting.dosage} to ${newStrength}.`
+        });
+      } else {
+        results.push({
+          medicineName: newName,
+          strength: newStrength,
+          status: "continued",
+          previousReference: `${matchedExisting.name} ${matchedExisting.dosage || ""}`.trim(),
+          notes: `Continued therapy matching patient's active record (${matchedExisting.name} ${matchedExisting.dosage || ""}).`.trim()
+        });
+      }
+    }
+  }
+
+  return results;
 }

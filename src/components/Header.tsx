@@ -9,9 +9,13 @@ import {
   Cpu,
   CalendarCheck2,
   FolderHeart,
-  BarChart3
+  BarChart3,
+  UserCheck,
+  HeartHandshake,
+  Stethoscope
 } from "lucide-react";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { UserRole } from "@/lib/types";
 
 interface HeaderProps {
   activeTab: "workspace" | "schedule" | "history" | "impact";
@@ -22,11 +26,19 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
   const {
     language,
     setLanguage,
+    role,
+    setRole,
     highContrast,
     toggleHighContrast,
     elderlyMode,
     toggleElderlyMode
   } = useAccessibility();
+
+  const roles: { id: UserRole; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "patient", label: "Patient", icon: UserCheck },
+    { id: "caregiver", label: "Caregiver", icon: HeartHandshake },
+    { id: "pharmacist", label: "Pharmacist", icon: Stethoscope }
+  ];
 
   const navItems: {
     id: HeaderProps["activeTab"];
@@ -35,40 +47,22 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
   }[] = [
     {
       id: "workspace",
-      label:
-        language === "urdu"
-          ? "ایجنٹ ورک اسپیس"
-          : language === "roman_urdu"
-          ? "Agent Workspace"
-          : "Agent Workspace",
+      label: language === "urdu" ? "ایجنٹ ورک اسپیس" : "Agent Workspace",
       icon: Cpu
     },
     {
       id: "schedule",
-      label:
-        language === "urdu"
-          ? "روزانہ شیڈول"
-          : language === "roman_urdu"
-          ? "Daily Pill Schedule"
-          : "Daily Pill Schedule",
+      label: language === "urdu" ? "روزانہ شیڈول" : "Daily Pill Schedule",
       icon: CalendarCheck2
     },
     {
       id: "history",
-      label:
-        language === "urdu"
-          ? "میڈیکل ریکارڈ"
-          : language === "roman_urdu"
-          ? "Records & History"
-          : "Records & History",
+      label: language === "urdu" ? "میڈیکل ریکارڈ" : "Records & History",
       icon: FolderHeart
     },
     {
       id: "impact",
-      label:
-        language === "urdu"
-          ? "کارکردگی اور آرکیٹیکچر"
-          : "Impact & Architecture",
+      label: language === "urdu" ? "کارکردگی اور آرکیٹیکچر" : "Impact & Architecture",
       icon: BarChart3
     }
   ];
@@ -76,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
   return (
     <header className="sticky top-0 z-40 backdrop-blur-md bg-white/85 border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Row: Brand, Family Pill, Accessibility Toolbar */}
+        {/* Top Row: Brand, 1-Click Role Switcher, Language & Accessibility */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           {/* Brand Mark */}
           <button
@@ -95,21 +89,48 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                     PK
                   </span>
                 </span>
-                <span className="hidden md:inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-200/80">
+                <span className="hidden xl:inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-200/80">
                   DevFest PK 2026 • Gemini 2.5
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 font-medium hidden sm:block truncate">
-                Multimodal Clinical Intelligence &amp; Urdu Drug Safety
+                Clinical Safety, Drug Comparison &amp; Multilingual Care
               </p>
             </div>
           </button>
 
-          {/* Right Controls: Family Profile Pill + Accessibility Toolbar */}
+          {/* Right Controls: 1-Click Role Switcher + Family Pill + Language + Accessibility */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Compact Family Profile Switcher Pill */}
+            {/* 1-Click Role Switcher: Patient | Caregiver | Pharmacist */}
             <div
-              className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100/90 border border-slate-200/80 text-xs"
+              role="group"
+              aria-label="Clinical Role Switcher"
+              className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80"
+            >
+              {roles.map((r) => {
+                const RIcon = r.icon;
+                const active = role === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setRole(r.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
+                      active
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <RIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{r.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Compact Family Profile Pill */}
+            <div
+              className="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100/90 border border-slate-200/80 text-xs"
               title="Active Family Patient Profile"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
