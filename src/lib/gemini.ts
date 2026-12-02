@@ -1,14 +1,41 @@
 import { GoogleGenAI, GenerateContentParameters, GenerateContentResponse } from "@google/genai";
 
 /**
- * Creates a GoogleGenAI client.
- * Modern Gemini / AI Studio keys (both AIza... and AQ...) authenticate against
- * the standard Gemini API endpoint when initialized with `{ apiKey }`.
+ * Collects all configured Gemini API keys in priority order for multi-key rotation.
  */
-export function createGeminiClient(explicitApiKey?: string): GoogleGenAI | null {
-  const apiKey = (explicitApiKey ?? process.env.GEMINI_API_KEY)?.trim();
+export function getConfiguredApiKeys(explicitApiKey?: string): string[] {
+  const candidates = [
+    explicitApiKey,
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3
+  ];
+  const seen = new Set<string>();
+  const keys: string[] = [];
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      keys.push(trimmed);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Creates a GoogleGenAI client using the verified working mode for the key.
+ */
+export function createGeminiClient(
+  explicitApiKey?: string,
+  options?: { vertexai?: boolean }
+): GoogleGenAI | null {
+  const apiKey = getConfiguredApiKeys(explicitApiKey)[0];
   if (!apiKey) {
     return null;
+  }
+
+  if (options?.vertexai) {
+    return new GoogleGenAI({ vertexai: true, apiKey });
   }
 
   return new GoogleGenAI({ apiKey });
@@ -33,19 +60,22 @@ export function calculateGeminiCost(promptTokens: number, outputTokens: number):
   };
 }
 
-interface TargetAttemptError {
+export interface TargetAttemptError {
+  keyIndex: number;
   target: string;
   status: string;
   message: string;
 }
 
-class GeminiAggregateError extends Error {
+export class GeminiAggregateError extends Error {
   attempts: TargetAttemptError[];
+  keysTried: number;
 
-  constructor(message: string, attempts: TargetAttemptError[]) {
+  constructor(message: string, attempts: TargetAttemptError[], keysTried: number) {
     super(message);
     this.name = "GeminiAggregateError";
     this.attempts = attempts;
+    this.keysTried = keysTried;
   }
 }
 
@@ -61,10 +91,35 @@ function extractHttpStatus(err: unknown): string {
   return "UNKNOWN";
 }
 
+/**
+ * Returns true when live Gemini attempts failed due to rate-limiting / quota / transient capacity (429/503)
+ * across all keys & fallback models (rather than a missing or invalid API key).
+ */
+export function isRateLimitedFailure(err: unknown): boolean {
+  if (err instanceof GeminiAggregateError && err.attempts.length > 0) {
+    const hasInvalidKey = err.attempts.some(
+      (a) => a.message.includes("API_KEY_INVALID") || a.status === "401"
+    );
+    if (hasInvalidKey) return false;
+    return err.attempts.some(
+      (a) =>
+        a.status === "429" ||
+        a.status === "503" ||
+        a.message.includes("RESOURCE_EXHAUSTED") ||
+        a.message.includes("UNAVAILABLE")
+    );
+  }
+  const raw = err instanceof Error ? err.message : String(err);
+  if (raw.includes("GEMINI_API_KEY is not configured") || raw.includes("API_KEY_INVALID")) {
+    return false;
+  }
+  return raw.includes("429") || raw.includes("RESOURCE_EXHAUSTED") || raw.includes("503");
+}
+
 export function formatActionableGeminiError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes("GEMINI_API_KEY is not configured")) {
-    return "GEMINI_API_KEY is missing in .env.local. Add a valid Gemini API key to run live inference.";
+    return "GEMINI_API_KEY is missing in .env.local. Add GEMINI_API_KEY (and optional GEMINI_API_KEY_2 / _3) to run live Gemini inference.";
   }
 
   if (err instanceof GeminiAggregateError && err.attempts.length > 0) {
@@ -72,14 +127,15 @@ export function formatActionableGeminiError(err: unknown): string {
       (a) => a.status === "429" || a.message.includes("RESOURCE_EXHAUSTED")
     );
     const details = err.attempts
-      .map((a) => `${a.target} [${a.status}]: ${a.message.slice(0, 140)}`)
+      .slice(-4)
+      .map((a) => `key#${a.keyIndex}:${a.target} [${a.status}]: ${a.message.slice(0, 120)}`)
       .join(" | ");
 
     if (all429) {
-      return `Gemini quota exhausted across all fallback models (${err.attempts.map((a) => a.target).join(", ")}). Details: ${details}`;
+      return `Gemini 429 quota exhausted across ${err.keysTried} key(s) and fallback models. Details: ${details}`;
     }
 
-    return `Gemini request failed across targets — ${details}`;
+    return `Gemini failed across ${err.keysTried} key(s) — ${details}`;
   }
 
   if (raw.includes("429") || raw.includes("RESOURCE_EXHAUSTED")) {
@@ -104,7 +160,9 @@ interface CandidateTarget {
 
 const workingTargetCache = new Map<string, string>();
 const disabledTargetCache = new Map<string, Set<string>>();
-const REQUEST_TIMEOUT_MS = 20000;
+const keyCooldownUntil = new Map<string, number>();
+const REQUEST_TIMEOUT_MS = 18000;
+const KEY_429_COOLDOWN_MS = 60 * 1000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -138,27 +196,14 @@ function isModelRetiredError(err: unknown): boolean {
   );
 }
 
-/**
- * Runs generateContent using a single consolidated Gemini call with automatic
- * fallback across Standard Gemini API targets (works for both AIza... and AQ... keys)
- * and optional Vertex AI Express fallback for AQ... keys when Vertex AI is enabled.
- */
-export async function generateContentWithFallback(
-  params: Omit<GenerateContentParameters, "model">,
-  explicitApiKey?: string
-): Promise<{ response: GenerateContentResponse; modelUsed: string; tokenUsage: TokenUsageSummary }> {
-  const apiKey = (explicitApiKey ?? process.env.GEMINI_API_KEY)?.trim();
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured in environment variables.");
-  }
-
+function buildTargetsForKey(apiKey: string): CandidateTarget[] {
   const disabled = disabledTargetCache.get(apiKey) || new Set<string>();
   const studioClient = new GoogleGenAI({ apiKey });
 
   const allTargets: CandidateTarget[] = [
     { label: "studio:gemini-2.5-flash", modelDisplay: "gemini-2.5-flash", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash" },
-    { label: "studio:gemini-3.5-flash-lite", modelDisplay: "gemini-3.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-3.5-flash-lite" },
     { label: "studio:gemini-2.5-flash-lite", modelDisplay: "gemini-2.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.5-flash-lite" },
+    { label: "studio:gemini-3.5-flash-lite", modelDisplay: "gemini-3.5-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-3.5-flash-lite" },
     { label: "studio:gemini-3.5-flash", modelDisplay: "gemini-3.5-flash", endpointGroup: "studio", client: studioClient, model: "gemini-3.5-flash" },
     { label: "studio:gemini-3.8-flash", modelDisplay: "gemini-3.8-flash", endpointGroup: "studio", client: studioClient, model: "gemini-3.8-flash" },
     { label: "studio:gemini-2.0-flash-lite", modelDisplay: "gemini-2.0-flash-lite", endpointGroup: "studio", client: studioClient, model: "gemini-2.0-flash-lite" }
@@ -176,65 +221,109 @@ export async function generateContentWithFallback(
     (t) => !disabled.has(t.label) && !disabled.has(`group:${t.endpointGroup}`)
   );
 
-  // Prefer previously verified working target for this key first
+  // Prefer the verified working mode/model for this key first
   const cachedLabel = workingTargetCache.get(apiKey);
   if (cachedLabel) {
     targets.sort((a, b) => (a.label === cachedLabel ? -1 : b.label === cachedLabel ? 1 : 0));
   }
 
+  return targets;
+}
+
+/**
+ * Runs generateContent across multiple backup keys (GEMINI_API_KEY, GEMINI_API_KEY_2, GEMINI_API_KEY_3)
+ * and automatically detects Standard vs Vertex AI Express mode plus Flash/Lite model fallbacks.
+ */
+export async function generateContentWithFallback(
+  params: Omit<GenerateContentParameters, "model">,
+  explicitApiKey?: string
+): Promise<{ response: GenerateContentResponse; modelUsed: string; tokenUsage: TokenUsageSummary }> {
+  const rawKeys = getConfiguredApiKeys(explicitApiKey);
+  if (rawKeys.length === 0) {
+    throw new Error("GEMINI_API_KEY is not configured in environment variables.");
+  }
+
+  // Try keys not currently in 429 cooldown first, then cooldown keys as final attempt
+  const now = Date.now();
+  const orderedKeys = [...rawKeys].sort((a, b) => {
+    const aCooling = (keyCooldownUntil.get(a) ?? 0) > now ? 1 : 0;
+    const bCooling = (keyCooldownUntil.get(b) ?? 0) > now ? 1 : 0;
+    return aCooling - bCooling;
+  });
+
   const attempts: TargetAttemptError[] = [];
 
-  for (const target of targets) {
-    if (disabled.has(`group:${target.endpointGroup}`)) continue;
-    try {
-      const response = await withTimeout(
-        target.client.models.generateContent({
-          ...params,
-          model: target.model
-        }),
-        REQUEST_TIMEOUT_MS,
-        target.label
-      );
-      workingTargetCache.set(apiKey, target.label);
-      const usage = response.usageMetadata;
-      const promptTokens = usage?.promptTokenCount ?? 0;
-      const outputTokens = usage?.candidatesTokenCount ?? 0;
-      const totalTokens = usage?.totalTokenCount ?? promptTokens + outputTokens;
-      return {
-        response,
-        modelUsed: target.modelDisplay,
-        tokenUsage: { promptTokens, outputTokens, totalTokens }
-      };
-    } catch (err) {
-      if (workingTargetCache.get(apiKey) === target.label) {
-        workingTargetCache.delete(apiKey);
-      }
-      if (isServiceDisabledError(err)) {
-        disabled.add(`group:${target.endpointGroup}`);
-        disabledTargetCache.set(apiKey, disabled);
-      } else if (isModelRetiredError(err)) {
-        disabled.add(target.label);
-        disabledTargetCache.set(apiKey, disabled);
-      }
+  for (let kIdx = 0; kIdx < orderedKeys.length; kIdx++) {
+    const apiKey = orderedKeys[kIdx];
+    const keyNum = rawKeys.indexOf(apiKey) + 1;
+    const disabled = disabledTargetCache.get(apiKey) || new Set<string>();
+    const targets = buildTargetsForKey(apiKey);
+    let saw429OnKey = false;
 
-      const status = extractHttpStatus(err);
-      const rawMessage = err instanceof Error ? err.message : String(err);
-      attempts.push({
-        target: target.label,
-        status,
-        message: rawMessage
-      });
+    for (const target of targets) {
+      if (disabled.has(`group:${target.endpointGroup}`)) continue;
+      try {
+        const response = await withTimeout(
+          target.client.models.generateContent({
+            ...params,
+            model: target.model
+          }),
+          REQUEST_TIMEOUT_MS,
+          target.label
+        );
+        workingTargetCache.set(apiKey, target.label);
+        keyCooldownUntil.delete(apiKey);
 
-      console.error(
-        `[Gemini] Target ${target.label} failed with status=${status}: ${rawMessage}`
-      );
+        const usage = response.usageMetadata;
+        const promptTokens = usage?.promptTokenCount ?? 0;
+        const outputTokens = usage?.candidatesTokenCount ?? 0;
+        const totalTokens = usage?.totalTokenCount ?? promptTokens + outputTokens;
+        return {
+          response,
+          modelUsed: rawKeys.length > 1 ? `${target.modelDisplay} (key #${keyNum})` : target.modelDisplay,
+          tokenUsage: { promptTokens, outputTokens, totalTokens }
+        };
+      } catch (err) {
+        if (workingTargetCache.get(apiKey) === target.label) {
+          workingTargetCache.delete(apiKey);
+        }
+        if (isServiceDisabledError(err)) {
+          disabled.add(`group:${target.endpointGroup}`);
+          disabledTargetCache.set(apiKey, disabled);
+        } else if (isModelRetiredError(err)) {
+          disabled.add(target.label);
+          disabledTargetCache.set(apiKey, disabled);
+        }
+
+        const status = extractHttpStatus(err);
+        const rawMessage = err instanceof Error ? err.message : String(err);
+        if (status === "429" || rawMessage.includes("RESOURCE_EXHAUSTED")) {
+          saw429OnKey = true;
+        }
+
+        attempts.push({
+          keyIndex: keyNum,
+          target: target.label,
+          status,
+          message: rawMessage
+        });
+
+        console.error(
+          `[Gemini] key#${keyNum} target ${target.label} failed with status=${status}: ${rawMessage}`
+        );
+      }
+    }
+
+    if (saw429OnKey) {
+      keyCooldownUntil.set(apiKey, Date.now() + KEY_429_COOLDOWN_MS);
     }
   }
 
   throw new GeminiAggregateError(
-    `All ${attempts.length} Gemini targets failed: ${attempts
-      .map((a) => `${a.target}[${a.status}]`)
+    `All ${rawKeys.length} key(s) and fallback targets failed: ${attempts
+      .map((a) => `k${a.keyIndex}:${a.target}[${a.status}]`)
       .join(", ")}`,
-    attempts
+    attempts,
+    rawKeys.length
   );
 }
