@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AgentTools } from "@/lib/agentTools";
+import { AgentTools, GeminiJsonSyntaxError } from "@/lib/agentTools";
 import { SehatDatabase } from "@/lib/db";
 import { calculateGeminiCost, formatActionableGeminiError, isRateLimitedFailure } from "@/lib/gemini";
 import { BuiltinSampleId, getCachedSampleExtraction, RATE_LIMIT_BADGE_TEXT } from "@/lib/sampleFallback";
@@ -137,16 +137,20 @@ export async function POST(req: NextRequest) {
           });
         } catch (visionErr) {
           const t1Duration = Date.now() - t1Start;
-          const cachedSample = isRateLimitedFailure(visionErr)
-            ? getCachedSampleExtraction(sampleHint)
-            : null;
+          const isRateLimited = isRateLimitedFailure(visionErr);
+          const isJsonMalformed = visionErr instanceof GeminiJsonSyntaxError;
+          const cachedSample =
+            isRateLimited || isJsonMalformed ? getCachedSampleExtraction(sampleHint) : null;
 
           if (cachedSample) {
-            console.warn("All live Gemini keys/models rate-limited; serving cached sample extraction:", visionErr);
+            const noticeText = isRateLimited
+              ? RATE_LIMIT_BADGE_TEXT
+              : "Live API JSON Recovery — Showing Cached Gemini 2.5 Output";
+            console.warn("Serving cached sample extraction after vision error:", visionErr);
             extractedDoc = cachedSample.document;
             modelUsed = cachedSample.modelUsed;
             isCachedFallback = true;
-            fallbackNotice = RATE_LIMIT_BADGE_TEXT;
+            fallbackNotice = noticeText;
 
             recordTrace({
               id: "step-1-vision",
@@ -156,10 +160,10 @@ export async function POST(req: NextRequest) {
               durationMs: t1Duration,
               modelUsed,
               tokenUsage: cachedSample.tokenUsage,
-              details: `${RATE_LIMIT_BADGE_TEXT} — running live local safety, generics & schedule tools.`,
+              details: `${noticeText} — running live local safety, generics & schedule tools.`,
               output: {
                 isCachedFallback: true,
-                fallbackNotice: RATE_LIMIT_BADGE_TEXT,
+                fallbackNotice: noticeText,
                 documentType: extractedDoc.documentType,
                 itemsCount: extractedDoc.medicines?.length || extractedDoc.biomarkers?.length || 0
               }

@@ -29,22 +29,35 @@ function normalizeSlot(rawSlot: string): DailySlot {
   return "subah";
 }
 
+export class GeminiJsonSyntaxError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GeminiJsonSyntaxError";
+  }
+}
+
 function safeParseGeminiJson(rawText: string): Partial<DocumentAnalysisResult> {
   if (!rawText || !rawText.trim()) {
-    throw new Error("Gemini returned an empty response instead of JSON.");
+    throw new GeminiJsonSyntaxError("Gemini returned an empty response instead of JSON.");
   }
-  const stripped = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
-  const jsonMatch = stripped.match(/\{[\s\S]*\}/);
-  const candidate = (jsonMatch ? jsonMatch[0] : stripped).replace(/,\s*([}\]])/g, "$1");
+  const stripped = rawText.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
+  const firstBrace = stripped.indexOf("{");
+  const lastBrace = stripped.lastIndexOf("}");
+  const extracted =
+    firstBrace >= 0 && lastBrace > firstBrace
+      ? stripped.slice(firstBrace, lastBrace + 1)
+      : stripped;
+  const candidate = extracted.replace(/,\s*([}\]])/g, "$1");
   try {
     const parsed = JSON.parse(candidate);
-    if (!parsed || typeof parsed !== "object") {
-      throw new Error("Parsed Gemini JSON is not an object.");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new GeminiJsonSyntaxError("Parsed Gemini JSON is not an object.");
     }
     return parsed as Partial<DocumentAnalysisResult>;
   } catch (err) {
+    if (err instanceof GeminiJsonSyntaxError) throw err;
     const msg = err instanceof Error ? err.message : String(err);
-    throw new Error(`Malformed JSON from Gemini Vision: ${msg}`);
+    throw new GeminiJsonSyntaxError(`Malformed JSON from Gemini Vision: ${msg}`);
   }
 }
 
@@ -172,30 +185,52 @@ export const AgentTools = {
 }
 Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "urdu", everyday Pakistani Roman Urdu for "roman_urdu".`;
 
+    const strictRetryPrompt = `Return ONLY compact valid JSON (start with "{", end with "}", no markdown, keep every instruction/summary field under 15 words, escape all quotes):
+{"documentType":"prescription"|"lab_report","doctorOrLabInfo":{"doctorName":"","clinicOrLabName":"","specialty":"","date":"YYYY-MM-DD","city":""},"medicines":[{"id":"med-1","name":"","strength":"","frequency":"","duration":"","foodTiming":"after_food"|"before_food","slots":["subah"],"confidence":90,"instructions":{"en":"","roman_urdu":"","urdu":""}}],"biomarkers":[{"name":"","value":0,"unit":"","normalMin":0,"normalMax":0,"status":"Normal"|"High"|"Low"|"Critical","interpretation":{"en":"","roman_urdu":"","urdu":""}}],"summary":{"en":"","roman_urdu":"","urdu":""}}`;
+
     if (onTrace) onTrace("Calling consolidated Gemini Vision API with multimodal payload...");
 
-    const { response, modelUsed, tokenUsage } = await generateContentWithFallback({
-      config: {
-        responseMimeType: "application/json",
-        maxOutputTokens: 1600
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                data: cleanBase64,
-                mimeType: mimeType.startsWith("image/") ? mimeType : "image/png"
-              }
-            }
-          ]
-        }
-      ]
-    });
+    const imagePart = {
+      inlineData: {
+        data: cleanBase64,
+        mimeType: mimeType.startsWith("image/") ? mimeType : "image/png"
+      }
+    };
 
-    const parsed = safeParseGeminiJson(response.text || "");
+    const callVision = (promptText: string) =>
+      generateContentWithFallback({
+        config: {
+          responseMimeType: "application/json",
+          maxOutputTokens: 8192,
+          temperature: 0.1
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: promptText }, imagePart]
+          }
+        ]
+      });
+
+    let resultCall = await callVision(prompt);
+    let parsed: Partial<DocumentAnalysisResult>;
+
+    try {
+      parsed = safeParseGeminiJson(resultCall.response.text || "");
+    } catch (parseErr) {
+      if (!(parseErr instanceof GeminiJsonSyntaxError)) {
+        throw parseErr;
+      }
+      console.warn(
+        "[AgentTools] Gemini Vision returned malformed/truncated JSON; retrying once with stricter concise JSON instruction:",
+        parseErr.message
+      );
+      if (onTrace) onTrace("Retrying Gemini Vision once with stricter compact JSON instruction...");
+      resultCall = await callVision(strictRetryPrompt);
+      parsed = safeParseGeminiJson(resultCall.response.text || "");
+    }
+
+    const { modelUsed, tokenUsage } = resultCall;
     const extracted: VisionExtractionResult = {
       document: normalizeExtractedDocument(parsed),
       modelUsed,
