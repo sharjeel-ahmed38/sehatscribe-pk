@@ -249,7 +249,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                 <div
                   role="dialog"
                   aria-label="Display and Accessibility Preferences"
-                  className="absolute end-0 mt-2 w-72 rounded-2xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] shadow-xl p-4 space-y-4 z-50 animate-fadeIn"
+                  className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] shadow-xl p-4 space-y-4 z-50 animate-fadeIn"
                 >
                   <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1E293B] pb-2.5">
                     <span className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">

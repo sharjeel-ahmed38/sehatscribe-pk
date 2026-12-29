@@ -311,13 +311,13 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ onOpenPharmacistQu
           )}
         </div>
 
-        <form onSubmit={handleAddAllergy} className="flex items-center gap-2">
+        <form onSubmit={handleAddAllergy} className="flex items-center gap-2 w-full lg:w-auto">
           <input
             type="text"
             value={newAllergyInput}
             onChange={(e) => setNewAllergyInput(e.target.value)}
             placeholder="Add allergy (e.g. NSAID, Sulfa)..."
-            className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/20 text-xs w-56"
+            className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/20 text-xs flex-1 min-w-0 sm:w-56"
           />
           <button
             type="submit"

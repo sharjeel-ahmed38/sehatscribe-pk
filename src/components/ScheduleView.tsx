@@ -214,7 +214,7 @@ export const ScheduleView: React.FC = () => {
     return (
       <div className="space-y-6 animate-pulse" aria-label="Loading daily pill schedule">
         <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-[#E2E8F0] dark:border-[#1E293B] space-y-4">
-          <div className="h-6 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
+          <div className="h-6 w-64 max-w-full rounded-lg bg-slate-200 dark:bg-slate-800" />
           <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-slate-800/80" />
         </div>
         <div className="space-y-4">
