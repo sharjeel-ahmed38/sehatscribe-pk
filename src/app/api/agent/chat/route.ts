@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { formatActionableGeminiError, generateContentWithFallback, isRateLimitedFailure } from "@/lib/gemini";
 import { SehatDatabase } from "@/lib/db";
 import { AgentTools } from "@/lib/agentTools";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 import { buildRateLimitedChatFallback, RATE_LIMIT_BADGE_TEXT } from "@/lib/sampleFallback";
 import { ChatActionExecuted, ChatMessage, Language } from "@/lib/types";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 type SlotType = "subah" | "dopehar" | "shaam" | "raat";
 
@@ -18,12 +20,12 @@ function detectSlotFromText(text: string): SlotType | null {
   return null;
 }
 
-function tryHandleVoiceAction(
+async function tryHandleVoiceAction(
   message: string,
   patientId: string,
   language: Language,
   documentContext?: { medicines?: { name: string; strength?: string }[] }
-): { replyText: string; actionExecuted: ChatActionExecuted } | null {
+): Promise<{ replyText: string; actionExecuted: ChatActionExecuted } | null> {
   const q = message.toLowerCase();
 
   // Action 1: Mark dose slot as taken (e.g., "Raat ki dawai taken mark kar do" / "Mark morning dose taken")
@@ -34,7 +36,7 @@ function tryHandleVoiceAction(
   if (isMarkTakenIntent) {
     const slot = detectSlotFromText(message);
     if (slot) {
-      const updated = SehatDatabase.markScheduleSlotTaken(patientId, slot);
+      const updated = await SehatDatabase.markScheduleSlotTaken(patientId, slot);
       const medNames = updated.map((u) => u.medicineName).join(", ");
       const summary = updated.length > 0
         ? `Marked ${updated.length} dose(s) in ${slot.toUpperCase()} slot as Taken (${medNames}).`
@@ -82,7 +84,7 @@ function tryHandleVoiceAction(
     message.includes("سستی");
 
   if (isGenericIntent) {
-    const patient = SehatDatabase.getPatientById(patientId);
+    const patient = await SehatDatabase.getPatientById(patientId);
     const contextMeds = documentContext?.medicines?.length
       ? documentContext.medicines
       : patient?.activeMedications.map((m) => ({ name: m.name, strength: m.dosage })) || [];
@@ -122,7 +124,7 @@ function tryHandleVoiceAction(
     (q.includes("dawai") || q.includes("dose") || q.includes("aaj") || q.includes("today") || message.includes("آج"));
 
   if (isScheduleQuery) {
-    const todaySchedule = SehatDatabase.getSchedule(patientId);
+    const todaySchedule = await SehatDatabase.getSchedule(patientId);
     const pending = todaySchedule.filter((s) => !s.taken);
     const pendingDesc = pending.map((p) => `${p.medicineName} (${p.slot})`).join(", ");
 
@@ -132,15 +134,15 @@ function tryHandleVoiceAction(
         language === "urdu"
           ? "ماشاءاللہ! آج کی تمام مقررہ ادویات لی جا چکی ہیں۔"
           : language === "roman_urdu"
-          ? "MashaAllah! Aaj ki tamam dawaiyan li ja chuki hain."
-          : "All scheduled doses for today have been taken!";
+            ? "MashaAllah! Aaj ki tamam dawaiyan li ja chuki hain."
+            : "All scheduled doses for today have been taken!";
     } else {
       replyText =
         language === "urdu"
           ? `آج کی باقی رہ جانے والی ادویات (${pending.length}): ${pendingDesc}۔`
           : language === "roman_urdu"
-          ? `Aaj ki baqi ${pending.length} dawaiyan yeh hain: ${pendingDesc}.`
-          : `Remaining doses for today (${pending.length}): ${pendingDesc}.`;
+            ? `Aaj ki baqi ${pending.length} dawaiyan yeh hain: ${pendingDesc}.`
+            : `Remaining doses for today (${pending.length}): ${pendingDesc}.`;
     }
 
     return {
@@ -160,6 +162,11 @@ const ALLOWED_LANGUAGES = new Set<Language>(["en", "roman_urdu", "urdu"]);
 const MAX_MESSAGE_LENGTH = 2000;
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit("chat", getClientIp(req), 25, 60_000);
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSeconds);
+  }
+
   let body: Record<string, unknown>;
   try {
     const parsed = await req.json();
@@ -201,7 +208,7 @@ export async function POST(req: NextRequest) {
     const lang = rawLang as Language;
 
     // 1. Check Smart Voice-to-Action tool intents first
-    const actionResult = tryHandleVoiceAction(message.trim(), patientId, lang, documentContext);
+    const actionResult = await tryHandleVoiceAction(message.trim(), patientId, lang, documentContext);
     if (actionResult) {
       const assistantMsg: ChatMessage = {
         id: `chat-${Date.now()}`,
@@ -212,20 +219,20 @@ export async function POST(req: NextRequest) {
         actionExecuted: actionResult.actionExecuted
       };
 
-      SehatDatabase.appendChatMessage(patientId, {
+      await SehatDatabase.appendChatMessage(patientId, {
         id: `user-${Date.now()}`,
         role: "user",
         content: message.trim(),
         language: lang,
         timestamp: new Date().toISOString()
       });
-      SehatDatabase.appendChatMessage(patientId, assistantMsg);
+      await SehatDatabase.appendChatMessage(patientId, assistantMsg);
 
       return NextResponse.json({ message: assistantMsg });
     }
 
     // 2. General Conversational Clinical Q&A via live Gemini
-    const patient = SehatDatabase.getPatientById(patientId);
+    const patient = await SehatDatabase.getPatientById(patientId);
     const existingMeds = patient?.activeMedications.map((m) => `${m.name} (${m.dosage}, ${m.frequency})`).join(", ") || "None";
     const chronic = patient?.chronicConditions.join(", ") || "None";
     const allergies = patient?.allergies.join(", ") || "None";
@@ -233,18 +240,18 @@ export async function POST(req: NextRequest) {
     // Compact document context to minimize Free Tier prompt tokens
     const compactContext = documentContext
       ? {
-          medicines: (documentContext.medicines || []).map((m) => `${m.name} ${m.strength || ""}`.trim()),
-          interactions: ((documentContext as { interactions?: { severity: string; drugsInvolved: string[] }[] }).interactions || []).map(
-            (i) => `${i.severity}:${i.drugsInvolved.join("+")}`
-          ),
-          biomarkers: ((documentContext as { biomarkers?: { name: string; value: unknown; status: string }[] }).biomarkers || []).map(
-            (b) => `${b.name}=${b.value}(${b.status})`
-          )
-        }
+        medicines: (documentContext.medicines || []).map((m) => `${m.name} ${m.strength || ""}`.trim()),
+        interactions: ((documentContext as { interactions?: { severity: string; drugsInvolved: string[] }[] }).interactions || []).map(
+          (i) => `${i.severity}:${i.drugsInvolved.join("+")}`
+        ),
+        biomarkers: ((documentContext as { biomarkers?: { name: string; value: unknown; status: string }[] }).biomarkers || []).map(
+          (b) => `${b.name}=${b.value}(${b.status})`
+        )
+      }
       : null;
 
     const systemPrompt = `SehatScribe PK clinical assistant. Language=${lang} (en|roman_urdu|urdu).
-Patient: ${patient?.name || "Ammi (Salma Bibi)"}, ${patient?.age || 64}y, Chronic: ${chronic}, Allergies: ${allergies}, Active Meds: ${existingMeds}.
+Patient: ${patient?.name || "Patient"}, ${patient?.age ? `${patient.age}y` : "Age unknown"}, Chronic: ${chronic}, Allergies: ${allergies}, Active Meds: ${existingMeds}.
 Doc Context: ${compactContext ? JSON.stringify(compactContext) : "None"}.
 Keep reply warm, safe, accurate, under 120 words, and never contradict high-risk allergy/interaction alerts.`;
 
@@ -293,14 +300,14 @@ Keep reply warm, safe, accurate, under 120 words, and never contradict high-risk
         : {})
     };
 
-    SehatDatabase.appendChatMessage(patientId, {
+    await SehatDatabase.appendChatMessage(patientId, {
       id: `user-${Date.now()}`,
       role: "user",
       content: message.trim(),
       language: lang,
       timestamp: new Date().toISOString()
     });
-    SehatDatabase.appendChatMessage(patientId, assistantMsg);
+    await SehatDatabase.appendChatMessage(patientId, assistantMsg);
 
     return NextResponse.json({ message: assistantMsg });
   } catch (err: unknown) {

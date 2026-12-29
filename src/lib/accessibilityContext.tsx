@@ -1,19 +1,24 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
-import { Language, UserRole } from "./types";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { Language, PatientProfile, UserRole } from "./types";
 
 interface AccessibilityContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   role: UserRole;
   setRole: (role: UserRole) => void;
+  darkMode: boolean;
+  toggleDarkMode: () => void;
   highContrast: boolean;
   toggleHighContrast: () => void;
   elderlyMode: boolean;
   toggleElderlyMode: () => void;
   activePatientId: string;
   setActivePatientId: (id: string) => void;
+  patients: PatientProfile[];
+  activePatient: PatientProfile | null;
+  refreshPatients: () => Promise<void>;
   isSpeaking: boolean;
   ttsNotice: string | null;
   clearTtsNotice: () => void;
@@ -25,13 +30,89 @@ const AccessibilityContext = createContext<AccessibilityContextType | undefined>
 
 export function AccessibilityProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguage] = useState<Language>("roman_urdu");
-  const [role, setRole] = useState<UserRole>("patient");
+  const [role, setRoleState] = useState<UserRole>("caregiver");
+  const [darkMode, setDarkMode] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
   const [elderlyMode, setElderlyMode] = useState(false);
   const [activePatientId, setActivePatientId] = useState("patient-ammi-salma");
+  const [patients, setPatients] = useState<PatientProfile[]>([]);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [ttsNotice, setTtsNotice] = useState<string | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+
+  const refreshPatients = useCallback(async () => {
+    try {
+      const res = await fetch("/api/db?type=patients");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.patients)) {
+        setPatients(data.patients);
+      }
+    } catch {
+      // Non-blocking profile hydration
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/db?type=patients")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.patients)) {
+          setPatients(data.patients);
+        }
+      })
+      .catch(() => {
+        // Non-blocking profile hydration
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activePatient =
+    patients.find((p) => p.id === activePatientId) || patients[0] || null;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function initDemoRoleSession() {
+      try {
+        const res = await fetch("/api/auth/role", { method: "GET" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cancelled) return;
+        if (!data.authenticated) {
+          await fetch("/api/auth/role", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role: "caregiver" }),
+          });
+        } else if (data.session?.role === "pharmacist") {
+          setRoleState("pharmacist");
+        } else if (data.session?.role === "caregiver") {
+          setRoleState("caregiver");
+        }
+      } catch {
+        // Non-blocking demo session init
+      }
+    }
+    void initDemoRoleSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const setRole = (nextRole: UserRole) => {
+    setRoleState(nextRole);
+    const sessionRole = nextRole === "pharmacist" ? "pharmacist" : "caregiver";
+    void fetch("/api/auth/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: sessionRole }),
+    }).catch(() => {
+      // Ignore network errors while switching UI role
+    });
+  };
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -42,9 +123,21 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.classList.toggle("dark", highContrast);
+      document.documentElement.classList.toggle("dark", darkMode);
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("high-contrast", highContrast);
     }
   }, [highContrast]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("elderly-scale", elderlyMode);
+    }
+  }, [elderlyMode]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -64,6 +157,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     };
   }, []);
 
+  const toggleDarkMode = () => setDarkMode((prev) => !prev);
   const toggleHighContrast = () => setHighContrast((prev) => !prev);
   const toggleElderlyMode = () => setElderlyMode((prev) => !prev);
   const clearTtsNotice = () => setTtsNotice(null);
@@ -91,8 +185,12 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
 
       if (langHint === "urdu" || langHint === "roman_urdu") {
         utterance.lang = "ur-PK";
-        const urVoice = availableVoices.find((v) => v.lang.toLowerCase().includes("ur") || v.lang.includes("PK"));
-        const hiVoice = availableVoices.find((v) => v.lang.toLowerCase().includes("hi") || v.lang.includes("IN"));
+        const urVoice = availableVoices.find(
+          (v) => v.lang.toLowerCase().includes("ur") || v.lang.includes("PK")
+        );
+        const hiVoice = availableVoices.find(
+          (v) => v.lang.toLowerCase().includes("hi") || v.lang.includes("IN")
+        );
         if (urVoice) {
           utterance.voice = urVoice;
         } else if (hiVoice) {
@@ -127,12 +225,17 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
         setLanguage,
         role,
         setRole,
+        darkMode,
+        toggleDarkMode,
         highContrast,
         toggleHighContrast,
         elderlyMode,
         toggleElderlyMode,
         activePatientId,
         setActivePatientId,
+        patients,
+        activePatient,
+        refreshPatients,
         isSpeaking,
         ttsNotice,
         clearTtsNotice,
@@ -140,13 +243,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
         stopSpeaking
       }}
     >
-      <div
-        className={`${highContrast ? "high-contrast" : ""} ${
-          elderlyMode ? "elderly-scale" : ""
-        } transition-all duration-150 min-h-screen overflow-x-hidden`}
-      >
-        {children}
-      </div>
+      <div className={elderlyMode ? "elderly-scale" : ""}>{children}</div>
     </AccessibilityContext.Provider>
   );
 }
@@ -154,7 +251,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
 export function useAccessibility() {
   const ctx = useContext(AccessibilityContext);
   if (!ctx) {
-    throw new Error("useAccessibility must be used within an AccessibilityProvider");
+    throw new Error("useAccessibility must be used within AccessibilityProvider");
   }
   return ctx;
 }

@@ -80,7 +80,7 @@ export function buildClinicalReportHtml(
     <h2>1. Patient Profile &amp; Documented Allergies</h2>
     <div class="grid-2">
       <div class="card">
-        <strong>Patient:</strong> ${escapeHtml(patient?.name || "Ammi (Salma Bibi)")} (${escapeHtml(patient?.age || 64)}y, ${escapeHtml(patient?.gender || "female")})<br />
+        <strong>Patient:</strong> ${escapeHtml(patient?.name || "Patient")} (${escapeHtml(patient?.age ?? "—")}y, ${escapeHtml(patient?.gender || "—")})<br />
         <strong>Chronic Conditions:</strong> ${escapeHtml(patient?.chronicConditions.join(", ") || "None recorded")}
       </div>
       <div class="card">
@@ -222,7 +222,7 @@ export function buildClinicalReportTxt(
     `Verification Status: ${verificationStatus}`,
     ``,
     `PATIENT PROFILE`,
-    `- Name: ${patient?.name || "Ammi (Salma Bibi)"} (${patient?.age || 64}y)`,
+    `- Name: ${patient?.name || "Patient"} (${patient?.age ?? "—"}y)`,
     `- Allergies: ${patient?.allergies.join(", ") || "None"}`,
     `- Active DB Meds: ${patient?.activeMedications.map((m) => `${m.name} (${m.dosage})`).join(", ") || "None"}`,
     ``,
@@ -284,23 +284,37 @@ export function downloadClinicalReportTxt(
   triggerFileDownload(txt, `SehatScribe-Report-${record.id}.txt`, "text/plain;charset=utf-8");
 }
 
+export interface OpenPrintableReportResult {
+  mode: "printed" | "downloaded_fallback";
+  popupBlocked: boolean;
+}
+
 export function openPrintableClinicalReport(
   record: DocumentAnalysisResult,
   patient?: PatientProfile | null,
   schedules: MedicationScheduleItem[] = []
-) {
+): OpenPrintableReportResult {
   const html = buildClinicalReportHtml(record, patient, schedules);
-  const printWin = window.open("", "_blank", "width=940,height=780");
-  if (printWin) {
-    printWin.document.open();
-    printWin.document.write(html);
-    printWin.document.close();
-    printWin.focus();
-    setTimeout(() => {
-      printWin.print();
-    }, 300);
-  } else {
-    // Fallback if browser blocks popups
-    downloadClinicalReportHtml(record, patient, schedules);
+  try {
+    const printWin = window.open("", "_blank", "width=940,height=780");
+    if (printWin && !printWin.closed) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      printWin.focus();
+      setTimeout(() => {
+        try {
+          printWin.print();
+        } catch {
+          // Ignore print dialog cancellation
+        }
+      }, 300);
+      return { mode: "printed", popupBlocked: false };
+    }
+  } catch {
+    // Popup or document access blocked — fall back to HTML download
   }
+
+  downloadClinicalReportHtml(record, patient, schedules);
+  return { mode: "downloaded_fallback", popupBlocked: true };
 }

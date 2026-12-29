@@ -7,10 +7,16 @@ import { ResultsView } from "@/components/ResultsView";
 import { FollowUpChat } from "@/components/FollowUpChat";
 import { DocumentAnalysisResult, AgentStepTrace, TelemetryInfo } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { useToast } from "@/lib/toastContext";
 import { AlertCircle, RefreshCw, Sparkles, ShieldCheck, ShieldAlert, Plus, X } from "lucide-react";
 
-export const WorkspaceView: React.FC = () => {
-  const { activePatientId } = useAccessibility();
+interface WorkspaceViewProps {
+  onOpenPharmacistQueue?: () => void;
+}
+
+export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ onOpenPharmacistQueue }) => {
+  const { activePatientId, activePatient, refreshPatients } = useAccessibility();
+  const { showToast } = useToast();
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [currentMimeType, setCurrentMimeType] = useState<string>("image/png");
   const [currentSampleHint, setCurrentSampleHint] = useState<"sample_1_rx" | "sample_2_lab" | undefined>(undefined);
@@ -21,26 +27,46 @@ export const WorkspaceView: React.FC = () => {
   const [latestResult, setLatestResult] = useState<DocumentAnalysisResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Patient Allergy Profile state (customizable tags persisted to DB)
   const [allergies, setAllergies] = useState<string[]>(["Sulfa Drugs", "Penicillin sensitivity (mild)"]);
   const [newAllergyInput, setNewAllergyInput] = useState("");
   const [savingAllergies, setSavingAllergies] = useState(false);
 
+  const patientDisplayName = activePatient?.name || "Patient";
+  const patientShortName = patientDisplayName.split(" (")[0].trim() || patientDisplayName;
+
   useEffect(() => {
+    let cancelled = false;
     fetch("/api/db?type=patients")
-      .then((r) => r.json())
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          throw new Error(d?.error || `Failed to load patient profile (HTTP ${r.status}).`);
+        }
+        return d;
+      })
       .then((d) => {
-        const patient = (d.patients || []).find((p: { id: string }) => p.id === activePatientId) || d.patients?.[0];
+        if (cancelled) return;
+        const patient =
+          (d.patients || []).find((p: { id: string }) => p.id === activePatientId) || d.patients?.[0];
         if (patient?.allergies) {
           setAllergies(patient.allergies);
         }
       })
-      .catch(() => {
-        // Ignore initial load errors
+      .catch((err) => {
+        if (!cancelled) {
+          showToast({
+            variant: "warning",
+            title: "Profile Sync Warning",
+            message: err instanceof Error ? err.message : "Could not refresh patient allergies."
+          });
+        }
       });
-  }, [activePatientId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activePatientId, showToast]);
 
-  const persistAllergies = async (updatedList: string[]) => {
+  const persistAllergies = async (updatedList: string[], previousList: string[]): Promise<boolean> => {
     setSavingAllergies(true);
     try {
       const res = await fetch("/api/db", {
@@ -52,12 +78,24 @@ export const WorkspaceView: React.FC = () => {
           allergies: updatedList
         })
       });
-      const data = await res.json();
-      if (data.success && data.patient?.allergies) {
-        setAllergies(data.patient.allergies);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.patient?.allergies) {
+        throw new Error(data?.error || `Unable to update allergies (HTTP ${res.status}).`);
       }
-    } catch {
-      // Revert silently if offline
+      setAllergies(data.patient.allergies);
+      void refreshPatients();
+      return true;
+    } catch (err) {
+      setAllergies(previousList);
+      showToast({
+        variant: "error",
+        title: "Allergy Update Failed",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Could not persist allergy changes. Reverted to previous list."
+      });
+      return false;
     } finally {
       setSavingAllergies(false);
     }
@@ -71,17 +109,22 @@ export const WorkspaceView: React.FC = () => {
       setNewAllergyInput("");
       return;
     }
+    const previous = allergies;
     const next = [...allergies, cleaned];
     setNewAllergyInput("");
     setAllergies(next);
-    await persistAllergies(next);
+    const saved = await persistAllergies(next, previous);
+    if (!saved) {
+      setNewAllergyInput(cleaned);
+    }
   };
 
   const handleRemoveAllergy = async (tag: string) => {
     if (savingAllergies) return;
+    const previous = allergies;
     const next = allergies.filter((a) => a !== tag);
     setAllergies(next);
-    await persistAllergies(next);
+    await persistAllergies(next, previous);
   };
 
   const startAnalysis = async (
@@ -128,65 +171,104 @@ export const WorkspaceView: React.FC = () => {
       const reader = response.body.getReader();
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
+      let receivedResult = false;
+      let streamError: string | null = null;
+      let parseFailureCount = 0;
+
+      const processSseEvent = (evt: string) => {
+        if (!evt.trim()) return;
+        const lines = evt.split(/\r?\n/);
+        let eventType = "";
+        const dataLines: string[] = [];
+
+        for (const line of lines) {
+          if (line.startsWith("event:")) {
+            eventType = line.slice("event:".length).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice("data:".length).trimStart());
+          }
+        }
+
+        const dataStr = dataLines.join("\n").trim();
+        if (!dataStr) return;
+
+        try {
+          const parsedData = JSON.parse(dataStr);
+          if (eventType === "trace") {
+            setTraces((prev) => {
+              const idx = prev.findIndex((t) => t.id === parsedData.id);
+              if (idx >= 0) {
+                const copy = [...prev];
+                copy[idx] = parsedData;
+                return copy;
+              }
+              return [...prev, parsedData];
+            });
+          } else if (eventType === "result") {
+            if (parsedData.telemetry) {
+              setTelemetry(parsedData.telemetry);
+            }
+            if (parsedData.record) {
+              receivedResult = true;
+              setLatestResult(parsedData.record);
+              if (parsedData.record.telemetry && !parsedData.telemetry) {
+                setTelemetry(parsedData.record.telemetry);
+              }
+            }
+          } else if (eventType === "error") {
+            streamError = parsedData.message || "An error occurred during agent analysis";
+            setErrorMessage(streamError);
+          }
+        } catch (pErr) {
+          parseFailureCount += 1;
+          console.warn("Parse error for SSE event:", pErr);
+        }
+      };
 
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done) {
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            const trailingEvents = buffer.split(/\r?\n\r?\n/);
+            for (const trailingEvt of trailingEvents) {
+              processSseEvent(trailingEvt);
+            }
+            buffer = "";
+          }
+          break;
+        }
 
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split(/\r?\n\r?\n/);
         buffer = events.pop() || "";
 
         for (const evt of events) {
-          if (!evt.trim()) continue;
-          const lines = evt.split(/\r?\n/);
-          let eventType = "";
-          let dataStr = "";
-
-          for (const line of lines) {
-            if (line.startsWith("event: ")) {
-              eventType = line.replace("event: ", "").trim();
-            } else if (line.startsWith("data: ")) {
-              dataStr = line.replace("data: ", "").trim();
-            }
-          }
-
-          if (dataStr) {
-            try {
-              const parsedData = JSON.parse(dataStr);
-              if (eventType === "trace") {
-                setTraces((prev) => {
-                  const idx = prev.findIndex((t) => t.id === parsedData.id);
-                  if (idx >= 0) {
-                    const copy = [...prev];
-                    copy[idx] = parsedData;
-                    return copy;
-                  }
-                  return [...prev, parsedData];
-                });
-              } else if (eventType === "result") {
-                if (parsedData.telemetry) {
-                  setTelemetry(parsedData.telemetry);
-                }
-                if (parsedData.record) {
-                  setLatestResult(parsedData.record);
-                  if (parsedData.record.telemetry && !parsedData.telemetry) {
-                    setTelemetry(parsedData.record.telemetry);
-                  }
-                }
-              } else if (eventType === "error") {
-                setErrorMessage(parsedData.message || "An error occurred during agent analysis");
-              }
-            } catch (pErr) {
-              console.warn("Parse error for event line:", pErr);
-            }
-          }
+          processSseEvent(evt);
         }
+      }
+
+      if (!receivedResult && !streamError) {
+        const missingResultMsg =
+          parseFailureCount > 0
+            ? "Received malformed stream data from the clinical agent pipeline. Please click Retry Analysis."
+            : "The analysis stream closed before returning clinical results. Please check your connection and click Retry Analysis.";
+        setErrorMessage(missingResultMsg);
+        showToast({
+          variant: "error",
+          title: "Incomplete Analysis Stream",
+          message: missingResultMsg
+        });
       }
     } catch (err: unknown) {
       console.error("Agent execution error:", err);
       const msg = err instanceof Error ? err.message : "Multi-agent streaming pipeline failed";
       setErrorMessage(msg);
+      showToast({
+        variant: "error",
+        title: "Analysis Failed",
+        message: msg
+      });
     } finally {
       setIsAnalyzing(false);
     }
@@ -196,29 +278,30 @@ export const WorkspaceView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* 1-Click Demo Cards & Upload Dropzone */}
+      {/* Prescription Upload Card & 1-Click Test Cases */}
       <DemoUploadBar onImageSelected={startAnalysis} isAnalyzing={isAnalyzing} />
 
-      {/* Patient Allergy Profile Bar (Persisted in DB & checked by Safety Agent) */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 px-2.5 py-1 rounded-full border border-rose-200 dark:border-rose-800/70">
+      {/* Calm Documented Allergies Strip */}
+      <div className="bg-white dark:bg-[#111827] rounded-2xl px-5 py-4 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/35 px-2.5 py-1 rounded-full border border-rose-200 dark:border-rose-900/70">
             <ShieldAlert className="w-3.5 h-3.5" />
-            Ammi&apos;s Documented Allergies:
+            {patientShortName}&apos;s Documented Allergies
           </span>
           {allergies.length === 0 ? (
-            <span className="text-xs text-slate-500 dark:text-slate-400 italic">No allergies recorded</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">No allergies recorded</span>
           ) : (
             allergies.map((tag) => (
               <span
                 key={tag}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-900/70"
               >
                 <span>{tag}</span>
                 <button
                   type="button"
+                  data-compact-btn
                   onClick={() => handleRemoveAllergy(tag)}
-                  className="text-amber-700 dark:text-amber-300 hover:text-rose-700 dark:hover:text-rose-300"
+                  className="text-amber-700 dark:text-amber-300 hover:text-rose-700 dark:hover:text-rose-300 transition-colors"
                   aria-label={`Remove ${tag} allergy`}
                 >
                   <X className="w-3 h-3" />
@@ -234,12 +317,12 @@ export const WorkspaceView: React.FC = () => {
             value={newAllergyInput}
             onChange={(e) => setNewAllergyInput(e.target.value)}
             placeholder="Add allergy (e.g. NSAID, Sulfa)..."
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 text-xs w-52"
+            className="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/20 text-xs w-56"
           />
           <button
             type="submit"
             disabled={!newAllergyInput.trim() || savingAllergies}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-teal-600 hover:bg-slate-800 dark:hover:bg-teal-500 disabled:opacity-50 text-white text-xs font-bold transition-colors"
+            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#0D9488] hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add</span>
@@ -247,44 +330,45 @@ export const WorkspaceView: React.FC = () => {
         </form>
       </div>
 
-      {/* Desktop 12-Col Grid / Mobile Stacked Workspace */}
+      {/* Breathing 12-Column Clinical Workspace */}
       {hasActiveDocument ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left 5 Columns: Document Preview + Vertical Timeline Stepper */}
-          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-28">
+          {/* Left 4 Cols: Sticky Document Preview aligned to h-16 header (lg:top-20) + Collapsible Trace */}
+          <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
             {currentImage && (
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all space-y-3">
+              <div className="bg-white dark:bg-[#111827] rounded-2xl p-4 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-800/70">
-                    Active Document
+                  <span className="text-[11px] font-semibold text-[#0D9488] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-800/80">
+                    Scanned Document
                   </span>
                   {isAnalyzing && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D9488] dark:text-teal-300">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      Analyzing...
+                      Analyzing
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-16 h-20 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden shrink-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={currentImage}
-                      alt="Document Preview"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-50 text-sm line-clamp-2">{imageLabel}</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {isAnalyzing
-                        ? "Multi-agent tools running sequentially..."
-                        : errorMessage
-                        ? "Pipeline paused on upstream error"
-                        : "Clinical extraction complete"}
-                    </p>
-                  </div>
+                <div className="rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] overflow-hidden max-h-60 flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={currentImage}
+                    alt="Document Preview"
+                    className="w-full h-48 object-contain"
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-[#0F172A] dark:text-[#F1F5F9] text-xs line-clamp-2">
+                    {imageLabel}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {isAnalyzing
+                      ? "Running safety & generic checks..."
+                      : errorMessage
+                      ? "Analysis interrupted"
+                      : "Clinical analysis ready"}
+                  </p>
                 </div>
               </div>
             )}
@@ -297,15 +381,17 @@ export const WorkspaceView: React.FC = () => {
             />
           </div>
 
-          {/* Right 7 Columns: Clinical Alerts, Results, Caregiver Card, Follow-Up Chat */}
-          <div className="lg:col-span-7 space-y-6 min-w-0">
+          {/* Right 8 Cols: Clinical Safety Verdict, Structured Results, Follow-Up Chat */}
+          <div className="lg:col-span-8 space-y-6 min-w-0">
             {errorMessage && (
-              <div className="p-5 rounded-2xl bg-rose-50/80 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 border-s-4 border-s-rose-500 text-rose-950 dark:text-rose-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/70 border-s-4 border-s-rose-600 text-rose-950 dark:text-rose-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3 min-w-0">
-                  <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-300 mt-0.5" />
+                  <AlertCircle className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
                   <div className="min-w-0">
-                    <h4 className="font-bold text-sm">Gemini Vision / Agent Error</h4>
-                    <p className="text-xs mt-1 text-rose-900 dark:text-rose-200 break-words leading-relaxed">{errorMessage}</p>
+                    <h4 className="font-bold text-sm">Clinical Analysis Error</h4>
+                    <p className="text-xs mt-1 text-rose-900 dark:text-rose-200 break-words leading-relaxed">
+                      {errorMessage}
+                    </p>
                   </div>
                 </div>
                 {currentImage && (
@@ -320,7 +406,7 @@ export const WorkspaceView: React.FC = () => {
                         currentSampleHint
                       )
                     }
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 self-start sm:self-center shadow-xs transition-colors"
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 self-start sm:self-center transition-colors"
                   >
                     Retry Analysis
                   </button>
@@ -329,15 +415,15 @@ export const WorkspaceView: React.FC = () => {
             )}
 
             {isAnalyzing && !latestResult && !errorMessage && (
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/70 border border-teal-200 dark:border-teal-800/70 text-teal-700 dark:text-teal-300 mx-auto flex items-center justify-center">
-                  <RefreshCw className="w-6 h-6 animate-spin" />
+              <div className="bg-white dark:bg-[#111827] rounded-2xl p-10 border border-[#E2E8F0] dark:border-[#1E293B] text-center space-y-3">
+                <div className="w-11 h-11 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 text-[#0D9488] dark:text-teal-300 mx-auto flex items-center justify-center">
+                  <RefreshCw className="w-5 h-5 animate-spin" />
                 </div>
-                <h3 className="font-bold text-slate-900 dark:text-slate-50 text-base">
-                  Orchestrating Clinical Safety Agents...
+                <h3 className="font-bold text-[#0F172A] dark:text-[#F1F5F9] text-base">
+                  Reviewing Prescription Safety...
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  Extracting handwritten prescriptions, cross-checking Ammi&apos;s Loprin/Glucophage history &amp; allergies, and calculating DRAP PKR savings.
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                  Checking handwritten medicines, cross-referencing {patientShortName}&apos;s active medications &amp; allergies, and matching DRAP generics.
                 </p>
               </div>
             )}
@@ -347,6 +433,7 @@ export const WorkspaceView: React.FC = () => {
                 <ResultsView
                   record={latestResult}
                   onRecordUpdated={(updated) => setLatestResult(updated)}
+                  onSendToPharmacist={onOpenPharmacistQueue}
                 />
 
                 <FollowUpChat
@@ -366,28 +453,28 @@ export const WorkspaceView: React.FC = () => {
           </div>
         </div>
       ) : (
-        /* Clean Empty State Hero Prompt */
-        <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-8 sm:p-10 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white mx-auto flex items-center justify-center shadow-sm">
+        <div className="bg-white dark:bg-[#111827] rounded-2xl p-10 border border-[#E2E8F0] dark:border-[#1E293B] text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[#0D9488] dark:text-teal-300 mx-auto flex items-center justify-center">
             <Sparkles className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
-            Ready to Decode Handwritten Prescriptions &amp; Lab Reports
+          <h3 className="text-lg font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+            Calm, Verified Prescription Intelligence
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-            Click <strong className="text-slate-800 dark:text-slate-200">Sample 1 (Handwritten Rx)</strong> or{" "}
-            <strong className="text-slate-800 dark:text-slate-200">Sample 2 (Chughtai Lab)</strong> above, or upload a photo to launch the 6-tool Gemini Vision, Drug Safety, Allergy Guard &amp; DRAP Generics pipeline.
+            Upload a prescription photo or click{" "}
+            <strong className="text-[#0F172A] dark:text-[#F1F5F9]">Sample 1</strong> /{" "}
+            <strong className="text-[#0F172A] dark:text-[#F1F5F9]">Sample 2</strong> above to check drug interactions, allergy conflicts, and Pakistani generic savings.
           </p>
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-              Brufen + Loprin &amp; Penicillin Allergy Guard
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+              Allergy &amp; Interaction Guard
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800">
-              Duplicate Therapy Deduplication
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]">
+              Prescription Version Diff
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800">
-              HITL &lt;85% Handwriting Verification
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]">
+              Pharmacist Verification Queue
             </span>
           </div>
         </div>

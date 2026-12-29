@@ -161,7 +161,7 @@ interface CandidateTarget {
 const workingTargetCache = new Map<string, string>();
 const disabledTargetCache = new Map<string, Set<string>>();
 const keyCooldownUntil = new Map<string, number>();
-const REQUEST_TIMEOUT_MS = 18000;
+const REQUEST_TIMEOUT_MS = 11000;
 const KEY_429_COOLDOWN_MS = 60 * 1000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {

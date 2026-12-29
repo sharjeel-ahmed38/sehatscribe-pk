@@ -7,15 +7,28 @@ import {
   DocumentAnalysisResult,
   MedicationScheduleItem,
   ChatMessage,
-  ClinicalAuditLogEntry
+  ClinicalAuditLogEntry,
 } from "./types";
+
+const KARACHI_TIMEZONE = "Asia/Karachi";
+
+/**
+ * Resolves YYYY-MM-DD in Pakistan Standard Time (Asia/Karachi) rather than UTC.
+ */
+export function getKarachiDateString(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: KARACHI_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
 
 function getTmpDbPath(): string {
   const tmpBase = fs.existsSync("/tmp") ? "/tmp" : os.tmpdir();
   return path.join(tmpBase, "sehatscribe-db.json");
 }
 
-// Determine safe writable storage path across local, Cloud Run, Docker, and Vercel serverless environments
 function getDbFilePath(): string {
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.K_SERVICE) {
     return getTmpDbPath();
@@ -31,6 +44,131 @@ function getDbFilePath(): string {
   } catch {
     return getTmpDbPath();
   }
+}
+
+export interface DbStorageAdapter {
+  readonly kind: "upstash" | "file";
+  read(): Promise<AppDatabase | null>;
+  write(db: AppDatabase): Promise<void>;
+}
+
+const UPSTASH_DB_KEY = "sehatscribe:pk:db:v1";
+const UPSTASH_TIMEOUT_MS = 5000;
+
+class UpstashRedisStorageAdapter implements DbStorageAdapter {
+  readonly kind = "upstash" as const;
+  private readonly baseUrl: string;
+  private readonly token: string;
+
+  constructor(baseUrl: string, token: string) {
+    this.baseUrl = baseUrl.replace(/\/+$/, "");
+    this.token = token;
+  }
+
+  async read(): Promise<AppDatabase | null> {
+    const res = await fetch(`${this.baseUrl}/get/${encodeURIComponent(UPSTASH_DB_KEY)}`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Upstash REST read failed with HTTP ${res.status}`);
+    }
+
+    const payload = (await res.json()) as { result?: string | null };
+    if (!payload?.result || typeof payload.result !== "string") {
+      return null;
+    }
+
+    return JSON.parse(payload.result) as AppDatabase;
+  }
+
+  async write(db: AppDatabase): Promise<void> {
+    const res = await fetch(`${this.baseUrl}/set/${encodeURIComponent(UPSTASH_DB_KEY)}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+        "Content-Type": "text/plain;charset=utf-8",
+      },
+      body: JSON.stringify(db),
+      cache: "no-store",
+      signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Upstash REST write failed with HTTP ${res.status}`);
+    }
+  }
+}
+
+let inMemoryFallbackDb: AppDatabase | null = null;
+let fileWriteQueue: Promise<void> = Promise.resolve();
+
+class FileStorageAdapter implements DbStorageAdapter {
+  readonly kind = "file" as const;
+
+  async read(): Promise<AppDatabase | null> {
+    const filePath = getDbFilePath();
+    if (!fs.existsSync(filePath)) {
+      return inMemoryFallbackDb;
+    }
+    const raw = await fs.promises.readFile(filePath, "utf-8");
+    const parsed = JSON.parse(raw) as AppDatabase;
+    inMemoryFallbackDb = parsed;
+    return parsed;
+  }
+
+  async write(db: AppDatabase): Promise<void> {
+    inMemoryFallbackDb = db;
+    const serialized = JSON.stringify(db, null, 2);
+    const primaryPath = getDbFilePath();
+    const targets = primaryPath === getTmpDbPath() ? [primaryPath] : [primaryPath, getTmpDbPath()];
+
+    fileWriteQueue = fileWriteQueue
+      .catch(() => {
+        // Keep queue alive if an earlier write errored
+      })
+      .then(async () => {
+        for (const filePath of targets) {
+          try {
+            const dir = path.dirname(filePath);
+            if (!fs.existsSync(dir)) {
+              await fs.promises.mkdir(dir, { recursive: true });
+            }
+            const tmpFile = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+            await fs.promises.writeFile(tmpFile, serialized, "utf-8");
+            try {
+              await fs.promises.rename(tmpFile, filePath);
+            } catch {
+              await fs.promises.writeFile(filePath, serialized, "utf-8");
+              if (fs.existsSync(tmpFile)) {
+                await fs.promises.unlink(tmpFile);
+              }
+            }
+            return;
+          } catch (err) {
+            console.warn(`DB write fallback from ${filePath}:`, err);
+          }
+        }
+      });
+
+    await fileWriteQueue;
+  }
+}
+
+function getStorageAdapter(): DbStorageAdapter {
+  const upstashUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+
+  if (upstashUrl && upstashToken) {
+    return new UpstashRedisStorageAdapter(upstashUrl, upstashToken);
+  }
+
+  return new FileStorageAdapter();
 }
 
 const DEFAULT_PATIENT_SALMA: PatientProfile = {
@@ -51,7 +189,7 @@ const DEFAULT_PATIENT_SALMA: PatientProfile = {
       slots: ["subah", "raat"],
       prescribedBy: "Dr. Tariq (Diabetologist)",
       prescribedDate: "2026-01-15",
-      notes: "Take immediately after breakfast and dinner for blood sugar control"
+      notes: "Take immediately after breakfast and dinner for blood sugar control",
     },
     {
       id: "med-loprin-75",
@@ -62,10 +200,10 @@ const DEFAULT_PATIENT_SALMA: PatientProfile = {
       slots: ["dopehar"],
       prescribedBy: "Dr. Farooq (Cardiologist)",
       prescribedDate: "2026-02-10",
-      notes: "Cardioprotective low-dose aspirin. Caution: NSAIDs cause stomach bleeding risk!"
-    }
+      notes: "Cardioprotective low-dose aspirin. Caution: NSAIDs cause stomach bleeding risk!",
+    },
   ],
-  createdAt: "2026-01-15T10:00:00.000Z"
+  createdAt: "2026-01-15T10:00:00.000Z",
 };
 
 const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
@@ -77,7 +215,7 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
     doctorName: "Referred by Dr. Tariq",
     specialty: "Clinical Pathology",
     date: "2026-02-01",
-    city: "Karachi"
+    city: "Karachi",
   },
   biomarkers: [
     {
@@ -90,8 +228,8 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
       interpretation: {
         en: "Elevated fasting blood sugar indicating diabetic glycemic fluctuation.",
         roman_urdu: "Khali pait sugar 148 mg/dL hai jo normal (100) se zyada hai.",
-        urdu: "خالی پیٹ بلڈ شوگر 148 ہے جو نارمل حد (100) سے زیادہ ہے۔"
-      }
+        urdu: "خالی پیٹ بلڈ شوگر 148 ہے جو نارمل حد (100) سے زیادہ ہے۔",
+      },
     },
     {
       name: "HbA1c (Glycated Hemoglobin)",
@@ -103,8 +241,8 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
       interpretation: {
         en: "Suboptimal 3-month glycemic control. Recommended target is below 7.0%.",
         roman_urdu: "Pichlay 3 mahinon ki sugar ka ausat 7.9% hai. Doctor se rabta karein.",
-        urdu: "پچھلے تین مہینوں کی اوسط شوگر 7.9 فیصد ہے جو ذیابیطس کنٹرول بہتر کرنے کی متقاضی ہے۔"
-      }
+        urdu: "پچھلے تین مہینوں کی اوسط شوگر 7.9 فیصد ہے جو ذیابیطس کنٹرول بہتر کرنے کی متقاضی ہے۔",
+      },
     },
     {
       name: "Serum Creatinine",
@@ -116,9 +254,9 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
       interpretation: {
         en: "Normal kidney function marker.",
         roman_urdu: "Gurdon ki karkardagi bilkul theek aur normal hai.",
-        urdu: "گردوں کا افعال (کریٹینین) بالکل درست اور معمول کے مطابق ہے۔"
-      }
-    }
+        urdu: "گردوں کا افعال (کریٹینین) بالکل درست اور معمول کے مطابق ہے۔",
+      },
+    },
   ],
   redFlags: [
     {
@@ -126,48 +264,48 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
       title: {
         en: "Uncontrolled Blood Sugar Levels",
         roman_urdu: "Khoon Mein Sugar Ka Zyada Hona",
-        urdu: "خون میں شوگر کی غیر متوازن سطح"
+        urdu: "خون میں شوگر کی غیر متوازن سطح",
       },
       details: {
         en: "HbA1c 7.9% shows prolonged hyperglycemia despite daily Glucophage.",
         roman_urdu: "HbA1c 7.9% hai, doctor Glucophage ki dose barha ya tabdeel kar sakte hain.",
-        urdu: "ایچ بی اے ون سی 7.9 فیصد بتاتا ہے کہ شوگر کی دوا میں ممکنہ ردوبدل درکار ہو سکتا ہے۔"
+        urdu: "ایچ بی اے ون سی 7.9 فیصد بتاتا ہے کہ شوگر کی دوا میں ممکنہ ردوبدل درکار ہو سکتا ہے۔",
       },
       actionRequired: {
         en: "Share this lab report with Dr. Tariq during next follow-up.",
         roman_urdu: "Apne maahir-e-amraaz-e-ziyabetes se naye mashwaray ke liye milien.",
-        urdu: "اپنے معالج سے جلد رجوع فرمائیں۔"
-      }
-    }
+        urdu: "اپنے معالج سے جلد رجوع فرمائیں۔",
+      },
+    },
   ],
   doctorQuestions: {
     en: [
       "Should we adjust Glucophage dosage to reach an HbA1c below 7%?",
       "Is an eye or diabetic foot exam due this quarter?",
-      "Are there dietary carbs we should further curtail?"
+      "Are there dietary carbs we should further curtail?",
     ],
     roman_urdu: [
       "Kya sugar behtar karne ke liye Glucophage ki miqdar badalni chahiye?",
       "Kya aankhon aur paon ka muaina karwana zaroori hai?",
-      "Khanay peenay mein mazeed kya parhez karna chahiye?"
+      "Khanay peenay mein mazeed kya parhez karna chahiye?",
     ],
     urdu: [
       "کیا شوگر 7 فیصد سے کم لانے کے لیے دوا کی مقدار بڑھانی ہوگی؟",
       "کیا ذیابیطس کے باعث آنکھوں اور پاؤں کا معائنہ درکار ہے؟",
-      "غذا میں کون سی مزید احتیاطی تدابیر اختیار کی جائیں؟"
-    ]
+      "غذا میں کون سی مزید احتیاطی تدابیر اختیار کی جائیں؟",
+    ],
   },
   summary: {
     en: "Ammi's previous Chughtai lab report shows kidneys are healthy, but blood sugar (HbA1c 7.9%) requires ongoing dietary discipline and doctor check-in.",
     roman_urdu: "Ammi ki pichli Chughtai report ke mutabiq gurday theek hain magar sugar 7.9% hai jis par nazar rakhna zaroori hai.",
-    urdu: "امی کی سابقہ چغتائی لیب رپورٹ کے مطابق گردے نارمل ہیں تاہم تین ماہ کی شوگر 7.9 فیصد ہے جس پر پرہیز اور ڈاکٹر سے مشاورت ضروری ہے۔"
+    urdu: "امی کی سابقہ چغتائی لیب رپورٹ کے مطابق گردے نارمل ہیں تاہم تین ماہ کی شوگر 7.9 فیصد ہے جس پر پرہیز اور ڈاکٹر سے مشاورت ضروری ہے۔",
   },
   rawAnalysisTimestamp: "2026-02-01T11:30:00.000Z",
-  prescriptionVersion: "v1"
+  prescriptionVersion: "v1",
 };
 
 function getSeedScheduleItems(): MedicationScheduleItem[] {
-  const today = new Date().toISOString().split("T")[0];
+  const todayPk = getKarachiDateString();
   return [
     {
       id: "sched-1",
@@ -181,7 +319,7 @@ function getSeedScheduleItems(): MedicationScheduleItem[] {
       instructionsUrdu: "ناشتے کے فوراً بعد پانی کے ساتھ لیں۔",
       instructionsRoman: "Nashtay ke foran baad paani ke sath lein.",
       instructionsEnglish: "Take immediately after breakfast with a glass of water.",
-      date: today
+      date: todayPk,
     },
     {
       id: "sched-2",
@@ -194,7 +332,7 @@ function getSeedScheduleItems(): MedicationScheduleItem[] {
       instructionsUrdu: "دوپہر کے کھانے کے بعد لیں۔ خالی پیٹ ہرگز نہ لیں۔",
       instructionsRoman: "Dopehar ke khanay ke baad lein. Khali pait hargiz na lein.",
       instructionsEnglish: "Take after lunch. Never take on an empty stomach.",
-      date: today
+      date: todayPk,
     },
     {
       id: "sched-3",
@@ -207,8 +345,8 @@ function getSeedScheduleItems(): MedicationScheduleItem[] {
       instructionsUrdu: "رات کے کھانے کے بعد پانی کے ساتھ لیں۔",
       instructionsRoman: "Raat ke khanay ke baad paani ke sath lein.",
       instructionsEnglish: "Take immediately after dinner with water.",
-      date: today
-    }
+      date: todayPk,
+    },
   ];
 }
 
@@ -222,13 +360,14 @@ function seedDatabase(): AppDatabase {
         {
           id: "seed-msg-1",
           role: "assistant",
-          content: "Assalam-o-Alaikum! Main SehatScribe AI hoon. Ammi (Salma Bibi) ke adwiyat ya lab reports ke hawalay se koi bhi sawal poochiye — Urdu, Roman Urdu, ya English mein.",
+          content:
+            "Assalam-o-Alaikum! Main SehatScribe AI hoon. Ammi (Salma Bibi) ke adwiyat ya lab reports ke hawalay se koi bhi sawal poochiye — Urdu, Roman Urdu, ya English mein.",
           language: "roman_urdu",
-          timestamp: "2026-02-01T12:00:00.000Z"
-        }
-      ]
+          timestamp: "2026-02-01T12:00:00.000Z",
+        },
+      ],
     },
-    auditLogs: []
+    auditLogs: [],
   };
 }
 
@@ -245,90 +384,180 @@ function isValidDatabase(candidate: unknown): candidate is AppDatabase {
   );
 }
 
-let inMemoryFallbackDb: AppDatabase | null = null;
+/**
+ * Ensures each patient has active daily schedule items for the current Asia/Karachi date.
+ * Automatically rolls over active/verified prescriptions after midnight PKT so adherence never resets to 0/0.
+ */
+function ensureTodayScheduleRollover(db: AppDatabase, targetDatePk: string): boolean {
+  let mutated = false;
+
+  for (const patient of db.patients) {
+    const hasTodayRows = db.schedules.some(
+      (s) => s.patientId === patient.id && s.date === targetDatePk
+    );
+    if (hasTodayRows) continue;
+
+    // 1. Gather medicines from latest approved verified prescriptions (excluding unverified flagged scans)
+    const verifiedPrescriptions = db.records
+      .filter(
+        (r) =>
+          r.patientId === patient.id &&
+          r.documentType === "prescription" &&
+          r.pharmacistReview?.status === "approved" &&
+          Array.isArray(r.medicines) &&
+          r.medicines.length > 0
+      )
+      .sort((a, b) => new Date(b.rawAnalysisTimestamp).getTime() - new Date(a.rawAnalysisTimestamp).getTime());
+
+    const priorScheduleByMedSlot = new Map<string, MedicationScheduleItem>();
+    for (const prev of db.schedules) {
+      if (prev.patientId !== patient.id) continue;
+      const rootKey = `${prev.medicineName.toLowerCase().split("(")[0].trim()}|${prev.slot}`;
+      priorScheduleByMedSlot.set(rootKey, prev);
+    }
+
+    const generatedKeys = new Set<string>();
+    const rolledItems: MedicationScheduleItem[] = [];
+
+    const addRolledItem = (
+      medLabel: string,
+      slot: "subah" | "dopehar" | "shaam" | "raat",
+      timing: MedicationScheduleItem["timing"],
+      instructionsEn: string,
+      instructionsRoman: string,
+      instructionsUrdu: string
+    ) => {
+      const normalizedKey = `${medLabel.toLowerCase().replace(/\s+/g, " ").trim()}|${slot}`;
+      if (generatedKeys.has(normalizedKey)) return;
+      generatedKeys.add(normalizedKey);
+
+      const priorKey = `${medLabel.toLowerCase().split("(")[0].trim()}|${slot}`;
+      const priorMatch = priorScheduleByMedSlot.get(priorKey);
+
+      rolledItems.push({
+        id: `sched-roll-${targetDatePk}-${slot}-${rolledItems.length + 1}-${Math.random().toString(36).substring(2, 6)}`,
+        patientId: patient.id,
+        medicineName: medLabel,
+        dosage: priorMatch?.dosage || "1 Tablet / Dose",
+        timing,
+        slot,
+        taken: false,
+        instructionsEnglish: priorMatch?.instructionsEnglish || instructionsEn,
+        instructionsRoman: priorMatch?.instructionsRoman || instructionsRoman,
+        instructionsUrdu: priorMatch?.instructionsUrdu || instructionsUrdu,
+        date: targetDatePk,
+      });
+    };
+
+    // Include latest verified prescription medicines
+    if (verifiedPrescriptions[0]?.medicines) {
+      for (const med of verifiedPrescriptions[0].medicines) {
+        const medLabel = `${med.name} ${med.strength || ""}`.trim();
+        for (const slot of med.slots || ["subah"]) {
+          addRolledItem(
+            medLabel,
+            slot,
+            med.foodTiming || "after_food",
+            med.instructions?.en || `Take ${medLabel} as directed.`,
+            med.instructions?.roman_urdu || `${medLabel} hidayat ke mutabiq lein.`,
+            med.instructions?.urdu || `${medLabel} ہدایت کے مطابق لیں۔`
+          );
+        }
+      }
+    }
+
+    // Include baseline/active patient medications (e.g., Glucophage 500mg, Loprin 75mg)
+    for (const activeMed of patient.activeMedications || []) {
+      const shortBrand = activeMed.name.replace(/\s*\([^)]*\)/g, "").trim();
+      const medLabel = `${shortBrand} ${activeMed.dosage || ""}`.trim();
+      for (const slot of activeMed.slots || ["subah"]) {
+        addRolledItem(
+          medLabel,
+          slot,
+          activeMed.timing || "after_food",
+          activeMed.notes || `Take ${medLabel} as prescribed.`,
+          `${medLabel} rozana waqt par lein.`,
+          `${medLabel} روزانہ مقررہ وقت پر استعمال کریں۔`
+        );
+      }
+    }
+
+    if (rolledItems.length > 0) {
+      db.schedules.push(...rolledItems);
+      mutated = true;
+    }
+  }
+
+  return mutated;
+}
 
 export class SehatDatabase {
-  private static readRaw(): AppDatabase {
-    const filePath = getDbFilePath();
+  private static async readRaw(): Promise<AppDatabase> {
+    const adapter = getStorageAdapter();
     try {
-      if (!fs.existsSync(filePath)) {
-        const seeded = inMemoryFallbackDb ?? seedDatabase();
-        this.writeRaw(seeded);
-        return seeded;
-      }
-      const data = fs.readFileSync(filePath, "utf-8");
-      const parsed = JSON.parse(data);
-      if (!isValidDatabase(parsed)) {
+      const loaded = await adapter.read();
+      if (!loaded || !isValidDatabase(loaded)) {
         const seeded = seedDatabase();
-        this.writeRaw(seeded);
+        await adapter.write(seeded);
         return seeded;
       }
-      if (!Array.isArray(parsed.auditLogs)) {
-        parsed.auditLogs = [];
+
+      if (!Array.isArray(loaded.auditLogs)) {
+        loaded.auditLogs = [];
       }
-      inMemoryFallbackDb = parsed;
-      return parsed;
+
+      const todayPk = getKarachiDateString();
+      if (ensureTodayScheduleRollover(loaded, todayPk)) {
+        await adapter.write(loaded);
+      }
+
+      return loaded;
     } catch (err) {
-      console.warn("DB read warning, re-seeding safely:", err);
+      console.warn(`DB read warning (${adapter.kind}), re-seeding safely:`, err);
       const seeded = inMemoryFallbackDb ?? seedDatabase();
       inMemoryFallbackDb = seeded;
-      this.writeRaw(seeded);
+      try {
+        await adapter.write(seeded);
+      } catch (writeErr) {
+        console.warn("DB fallback write failed:", writeErr);
+      }
       return seeded;
     }
   }
 
-  private static writeRaw(db: AppDatabase): void {
+  private static async writeRaw(db: AppDatabase): Promise<void> {
     inMemoryFallbackDb = db;
-    const primaryPath = getDbFilePath();
-    const targets = primaryPath === getTmpDbPath() ? [primaryPath] : [primaryPath, getTmpDbPath()];
-    const serialized = JSON.stringify(db, null, 2);
-
-    for (const filePath of targets) {
-      try {
-        const dir = path.dirname(filePath);
-        if (!fs.existsSync(dir)) {
-          fs.mkdirSync(dir, { recursive: true });
-        }
-        const tmpFile = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-        fs.writeFileSync(tmpFile, serialized, "utf-8");
-        try {
-          fs.renameSync(tmpFile, filePath);
-        } catch {
-          // Cross-device or Windows rename fallback
-          fs.writeFileSync(filePath, serialized, "utf-8");
-          if (fs.existsSync(tmpFile)) {
-            fs.unlinkSync(tmpFile);
-          }
-        }
-        return;
-      } catch (err) {
-        console.warn(`DB write fallback from ${filePath}:`, err);
-      }
-    }
+    const adapter = getStorageAdapter();
+    await adapter.write(db);
   }
 
   // Patients
-  static getPatients(): PatientProfile[] {
-    return this.readRaw().patients;
+  static async getPatients(): Promise<PatientProfile[]> {
+    const db = await this.readRaw();
+    return db.patients;
   }
 
-  static getPatientById(id: string): PatientProfile | undefined {
-    return this.readRaw().patients.find((p) => p.id === id);
+  static async getPatientById(id: string): Promise<PatientProfile | undefined> {
+    const db = await this.readRaw();
+    return db.patients.find((p) => p.id === id);
   }
 
-  static addPatient(patient: PatientProfile): void {
-    const db = this.readRaw();
+  static async addPatient(patient: PatientProfile): Promise<void> {
+    const db = await this.readRaw();
     const existingIdx = db.patients.findIndex((p) => p.id === patient.id);
     if (existingIdx >= 0) {
       db.patients[existingIdx] = patient;
     } else {
       db.patients.push(patient);
     }
-    this.writeRaw(db);
+    await this.writeRaw(db);
   }
 
-  static updatePatientMedications(patientId: string, newMedications: PatientProfile["activeMedications"]): void {
-    const db = this.readRaw();
+  static async updatePatientMedications(
+    patientId: string,
+    newMedications: PatientProfile["activeMedications"]
+  ): Promise<void> {
+    const db = await this.readRaw();
     const patient = db.patients.find((p) => p.id === patientId);
     if (patient) {
       const map = new Map<string, (typeof newMedications)[0]>();
@@ -339,26 +568,25 @@ export class SehatDatabase {
         map.set(m.name.toLowerCase().trim(), m);
       }
       patient.activeMedications = Array.from(map.values());
-      this.writeRaw(db);
+      await this.writeRaw(db);
     }
   }
 
-  static updatePatientAllergies(patientId: string, allergies: string[]): PatientProfile | null {
-    const db = this.readRaw();
+  static async updatePatientAllergies(patientId: string, allergies: string[]): Promise<PatientProfile | null> {
+    const db = await this.readRaw();
     const patient = db.patients.find((p) => p.id === patientId);
     if (!patient) return null;
     patient.allergies = Array.from(
       new Set(allergies.map((a) => a.trim()).filter((a) => a.length > 0))
     );
-    this.writeRaw(db);
+    await this.writeRaw(db);
     return patient;
   }
 
   // Records / Documents
-  static getRecords(patientId?: string): DocumentAnalysisResult[] {
-    const db = this.readRaw();
+  static async getRecords(patientId?: string): Promise<DocumentAnalysisResult[]> {
+    const db = await this.readRaw();
     const list = patientId ? db.records.filter((r) => r.patientId === patientId) : db.records;
-    // Backfill explicit prescription versions v1, v2, v3... chronologically for older saved records
     const byPatientAsc = new Map<string, number>();
     const asc = [...list].sort(
       (a, b) => new Date(a.rawAnalysisTimestamp).getTime() - new Date(b.rawAnalysisTimestamp).getTime()
@@ -378,24 +606,30 @@ export class SehatDatabase {
     return list;
   }
 
-  static getLatestPrescription(patientId: string, excludeRecordId?: string): DocumentAnalysisResult | undefined {
-    const records = this.getRecords(patientId)
+  static async getLatestPrescription(
+    patientId: string,
+    excludeRecordId?: string
+  ): Promise<DocumentAnalysisResult | undefined> {
+    const records = (await this.getRecords(patientId))
       .filter((r) => r.documentType === "prescription" && r.id !== excludeRecordId)
       .sort((a, b) => new Date(b.rawAnalysisTimestamp).getTime() - new Date(a.rawAnalysisTimestamp).getTime());
     return records[0];
   }
 
-  static getNextPrescriptionVersion(patientId: string): string {
-    const rxCount = this.getRecords(patientId).filter((r) => r.documentType === "prescription").length;
+  static async getNextPrescriptionVersion(patientId: string): Promise<string> {
+    const rxCount = (await this.getRecords(patientId)).filter(
+      (r) => r.documentType === "prescription"
+    ).length;
     return `v${rxCount + 1}`;
   }
 
-  static getRecordById(id: string): DocumentAnalysisResult | undefined {
-    return this.readRaw().records.find((r) => r.id === id);
+  static async getRecordById(id: string): Promise<DocumentAnalysisResult | undefined> {
+    const db = await this.readRaw();
+    return db.records.find((r) => r.id === id);
   }
 
-  static saveRecord(record: DocumentAnalysisResult): void {
-    const db = this.readRaw();
+  static async saveRecord(record: DocumentAnalysisResult): Promise<void> {
+    const db = await this.readRaw();
     const existingIdx = db.records.findIndex((r) => r.id === record.id);
     if (existingIdx >= 0) {
       db.records[existingIdx] = record;
@@ -408,22 +642,23 @@ export class SehatDatabase {
       }
       db.records.unshift(record);
     }
-    this.writeRaw(db);
+    await this.writeRaw(db);
   }
 
-  // Medication Schedule
-  static getSchedule(patientId: string, date?: string): MedicationScheduleItem[] {
-    const db = this.readRaw();
-    const targetDate = date || new Date().toISOString().split("T")[0];
+  // Medication Schedule (Pakistan Asia/Karachi date resolution)
+  static async getSchedule(patientId: string, date?: string): Promise<MedicationScheduleItem[]> {
+    const db = await this.readRaw();
+    const targetDate = date || getKarachiDateString();
     return db.schedules.filter((s) => s.patientId === patientId && s.date === targetDate);
   }
 
-  static getAllSchedules(patientId: string): MedicationScheduleItem[] {
-    return this.readRaw().schedules.filter((s) => s.patientId === patientId);
+  static async getAllSchedules(patientId: string): Promise<MedicationScheduleItem[]> {
+    const db = await this.readRaw();
+    return db.schedules.filter((s) => s.patientId === patientId);
   }
 
-  static saveScheduleItems(items: MedicationScheduleItem[]): void {
-    const db = this.readRaw();
+  static async saveScheduleItems(items: MedicationScheduleItem[]): Promise<void> {
+    const db = await this.readRaw();
     for (const item of items) {
       const idx = db.schedules.findIndex((s) => s.id === item.id);
       if (idx >= 0) {
@@ -432,28 +667,28 @@ export class SehatDatabase {
         db.schedules.push(item);
       }
     }
-    this.writeRaw(db);
+    await this.writeRaw(db);
   }
 
-  static toggleScheduleItem(id: string): MedicationScheduleItem | null {
-    const db = this.readRaw();
+  static async toggleScheduleItem(id: string): Promise<MedicationScheduleItem | null> {
+    const db = await this.readRaw();
     const item = db.schedules.find((s) => s.id === id);
     if (item) {
       item.taken = !item.taken;
       item.takenAt = item.taken ? new Date().toISOString() : undefined;
-      this.writeRaw(db);
+      await this.writeRaw(db);
       return item;
     }
     return null;
   }
 
-  static markScheduleSlotTaken(
+  static async markScheduleSlotTaken(
     patientId: string,
     slot: "subah" | "dopehar" | "shaam" | "raat",
     date?: string
-  ): MedicationScheduleItem[] {
-    const db = this.readRaw();
-    const targetDate = date || new Date().toISOString().split("T")[0];
+  ): Promise<MedicationScheduleItem[]> {
+    const db = await this.readRaw();
+    const targetDate = date || getKarachiDateString();
     const updated: MedicationScheduleItem[] = [];
     const nowIso = new Date().toISOString();
 
@@ -466,28 +701,29 @@ export class SehatDatabase {
     }
 
     if (updated.length > 0) {
-      this.writeRaw(db);
+      await this.writeRaw(db);
     }
     return updated;
   }
 
   // Chat History
-  static getChatHistory(patientId: string): ChatMessage[] {
-    return this.readRaw().chatHistory[patientId] || [];
+  static async getChatHistory(patientId: string): Promise<ChatMessage[]> {
+    const db = await this.readRaw();
+    return db.chatHistory[patientId] || [];
   }
 
-  static appendChatMessage(patientId: string, message: ChatMessage): void {
-    const db = this.readRaw();
+  static async appendChatMessage(patientId: string, message: ChatMessage): Promise<void> {
+    const db = await this.readRaw();
     if (!db.chatHistory[patientId]) {
       db.chatHistory[patientId] = [];
     }
     db.chatHistory[patientId].push(message);
-    this.writeRaw(db);
+    await this.writeRaw(db);
   }
 
   // Clinical Audit Log (Pharmacist HITL & Sign-offs)
-  static getAuditLogs(patientId?: string): ClinicalAuditLogEntry[] {
-    const db = this.readRaw();
+  static async getAuditLogs(patientId?: string): Promise<ClinicalAuditLogEntry[]> {
+    const db = await this.readRaw();
     const logs = db.auditLogs || [];
     if (patientId) {
       return logs.filter((l) => l.patientId === patientId);
@@ -495,21 +731,21 @@ export class SehatDatabase {
     return logs;
   }
 
-  static appendAuditLog(entry: ClinicalAuditLogEntry): void {
-    const db = this.readRaw();
+  static async appendAuditLog(entry: ClinicalAuditLogEntry): Promise<void> {
+    const db = await this.readRaw();
     if (!Array.isArray(db.auditLogs)) {
       db.auditLogs = [];
     }
     db.auditLogs.unshift(entry);
-    this.writeRaw(db);
+    await this.writeRaw(db);
   }
 
-  static approveRecordSignOff(
+  static async approveRecordSignOff(
     recordId: string,
     patientId: string,
     reviewerName = "Dr. Ayesha Khan, PharmD"
-  ): DocumentAnalysisResult | null {
-    const db = this.readRaw();
+  ): Promise<DocumentAnalysisResult | null> {
+    const db = await this.readRaw();
     const record = db.records.find((r) => r.id === recordId);
     if (!record) return null;
 
@@ -517,7 +753,7 @@ export class SehatDatabase {
     record.pharmacistReview = {
       status: "approved",
       reviewedAt: nowIso,
-      reviewedBy: reviewerName
+      reviewedBy: reviewerName,
     };
 
     if (!Array.isArray(db.auditLogs)) {
@@ -530,16 +766,16 @@ export class SehatDatabase {
       actorRole: "pharmacist",
       action: "approved_signoff",
       summary: `Pharmacist (${reviewerName}) approved & signed off clinical record ${recordId}.`,
-      timestamp: nowIso
+      timestamp: nowIso,
     });
 
-    this.writeRaw(db);
+    await this.writeRaw(db);
     return record;
   }
 
   // Metrics for Impact Dashboard
-  static getImpactMetrics() {
-    const db = this.readRaw();
+  static async getImpactMetrics() {
+    const db = await this.readRaw();
     let totalSavingsPKR = 0;
     let interactionsPrevented = 0;
     let highRiskAlerts = 0;
@@ -559,14 +795,18 @@ export class SehatDatabase {
         }
       }
       if (r.redFlags) {
-        highRiskAlerts += r.redFlags.filter((f) => f.level === "EMERGENCY" || f.level === "WARNING").length;
+        highRiskAlerts += r.redFlags.filter(
+          (f) => f.level === "EMERGENCY" || f.level === "WARNING"
+        ).length;
       }
     }
 
     const totalRecords = db.records.length;
     const totalPatients = db.patients.length;
-    const totalSchedules = db.schedules.length;
-    const dosesTaken = db.schedules.filter((s) => s.taken).length;
+    const todayPk = getKarachiDateString();
+    const todaySchedules = db.schedules.filter((s) => s.date === todayPk);
+    const totalSchedules = todaySchedules.length;
+    const dosesTaken = todaySchedules.filter((s) => s.taken).length;
     const adherenceRate = totalSchedules > 0 ? Math.round((dosesTaken / totalSchedules) * 100) : 100;
 
     return {
@@ -577,7 +817,7 @@ export class SehatDatabase {
       totalPatients,
       adherenceRate,
       dosesTaken,
-      totalDoses: totalSchedules
+      totalDoses: totalSchedules,
     };
   }
 }

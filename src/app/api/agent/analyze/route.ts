@@ -2,21 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { AgentTools, GeminiJsonSyntaxError } from "@/lib/agentTools";
 import { SehatDatabase } from "@/lib/db";
 import { calculateGeminiCost, formatActionableGeminiError, isRateLimitedFailure } from "@/lib/gemini";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 import { BuiltinSampleId, getCachedSampleExtraction, RATE_LIMIT_BADGE_TEXT } from "@/lib/sampleFallback";
 import { validateExtractedDocument } from "@/lib/validation";
 import { DocumentAnalysisResult, AgentStepTrace } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const MAX_BASE64_CHARS = 20_000_000; // ~15MB decoded image limit
+const SSE_DEADLINE_MS = 50_000;
 
 function jsonError(error: string, code: string, status: number) {
   return NextResponse.json({ error, code }, { status });
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit("analyze", getClientIp(req), 12, 60_000);
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSeconds);
+  }
   let body: Record<string, unknown>;
   try {
     const parsed = await req.json();
@@ -68,9 +75,35 @@ export async function POST(req: NextRequest) {
 
   const customReadable = new ReadableStream({
     async start(controller) {
-      function sendEvent(type: "trace" | "result" | "error", data: unknown) {
-        controller.enqueue(encoder.encode(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`));
+      let streamClosed = false;
+
+      function closeStream() {
+        if (!streamClosed) {
+          streamClosed = true;
+          try {
+            controller.close();
+          } catch {
+            // Ignore double-close errors
+          }
+        }
       }
+
+      function sendEvent(type: "trace" | "result" | "error", data: unknown) {
+        if (streamClosed) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          streamClosed = true;
+        }
+      }
+
+      const deadlineTimer = setTimeout(() => {
+        sendEvent("error", {
+          message: "Analysis pipeline exceeded maximum execution window (50s). Please try again with a clearer or smaller image.",
+          code: "STREAM_TIMEOUT",
+        });
+        closeStream();
+      }, SSE_DEADLINE_MS);
 
       try {
         const pipelineStart = Date.now();
@@ -183,7 +216,7 @@ export async function POST(req: NextRequest) {
             });
 
             sendEvent("error", { message: actionableError, code: "VISION_EXTRACTION_FAILED" });
-            controller.close();
+            closeStream();
             return;
           }
         }
@@ -200,8 +233,8 @@ export async function POST(req: NextRequest) {
         });
 
         const newMedNames = extractedDoc.medicines?.map((m) => m.name) || [];
-        const prescriptionDiff = AgentTools.compare_prescription_with_history(patientId, extractedDoc.medicines);
-        const detectedInteractions = AgentTools.check_drug_interactions(newMedNames, patientId);
+        const prescriptionDiff = await AgentTools.compare_prescription_with_history(patientId, extractedDoc.medicines);
+        const detectedInteractions = await AgentTools.check_drug_interactions(newMedNames, patientId);
         const t2Duration = Date.now() - t2Start;
 
         recordTrace({
@@ -283,7 +316,7 @@ export async function POST(req: NextRequest) {
           details: "Persisting prescription doses into Subah, Dopehar, Shaam, and Raat Pakistani daily slots in DB..."
         });
 
-        const savedDoses = AgentTools.save_medication_schedule(patientId, extractedDoc.medicines);
+        const savedDoses = await AgentTools.save_medication_schedule(patientId, extractedDoc.medicines);
         const t5Duration = Date.now() - t5Start;
 
         recordTrace({
@@ -347,7 +380,7 @@ export async function POST(req: NextRequest) {
         const validation = validateExtractedDocument(extractedDoc);
         const prescriptionVersion =
           extractedDoc.documentType === "prescription"
-            ? SehatDatabase.getNextPrescriptionVersion(patientId)
+            ? await SehatDatabase.getNextPrescriptionVersion(patientId)
             : undefined;
 
         const hasUncertainConfidence = (extractedDoc.medicines || []).some((m) => (m.confidence ?? 95) < 85);
@@ -384,7 +417,11 @@ export async function POST(req: NextRequest) {
           }
         };
 
-        SehatDatabase.saveRecord(finalRecord);
+        if (streamClosed) {
+          return;
+        }
+
+        await SehatDatabase.saveRecord(finalRecord);
 
         sendEvent("result", {
           record: finalRecord,
@@ -392,12 +429,14 @@ export async function POST(req: NextRequest) {
           telemetry
         });
 
-        controller.close();
+        closeStream();
       } catch (err: unknown) {
         console.error("Agent loop failure:", err);
         const errorMsg = err instanceof Error ? err.message : "Internal multi-agent orchestration error";
         sendEvent("error", { message: errorMsg, code: "ORCHESTRATION_ERROR" });
-        controller.close();
+        closeStream();
+      } finally {
+        clearTimeout(deadlineTimer);
       }
     }
   });

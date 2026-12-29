@@ -7,9 +7,10 @@ import { useAccessibility } from "@/lib/accessibilityContext";
 import { ResultsView } from "./ResultsView";
 
 export const HistoryView: React.FC = () => {
-  const { language, activePatientId } = useAccessibility();
+  const { language, activePatientId, activePatient } = useAccessibility();
   const [records, setRecords] = useState<DocumentAnalysisResult[]>([]);
   const [selectedRecord, setSelectedRecord] = useState<DocumentAnalysisResult | null>(null);
+  const patientShortName = activePatient?.name?.split(" (")[0].trim() || "Patient";
 
   useEffect(() => {
     fetch(`/api/db?type=records&patientId=${activePatientId}`)
@@ -38,11 +39,11 @@ export const HistoryView: React.FC = () => {
           <span className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800/70">
             Chronological Prescription Timeline
           </span>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50 mt-1.5">
+          <h2 className="text-xl font-bold text-[#0F172A] dark:text-[#F1F5F9] mt-1.5">
             {language === "urdu"
-              ? "امی کے تمام سابقہ نسخے اور لیب رپورٹس"
+              ? `${patientShortName} کے تمام سابقہ نسخے اور لیب رپورٹس`
               : language === "roman_urdu"
-              ? "Ammi Ke Tamam Purane Nuskhay aur Lab Reports"
+              ? `${patientShortName} Ke Tamam Purane Nuskhay aur Lab Reports`
               : "Chronological Medical History & Prescription Timeline"}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

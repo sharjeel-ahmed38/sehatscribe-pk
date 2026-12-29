@@ -28,6 +28,7 @@ import { DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "
 import { TTSButton } from "./TTSButton";
 import { CaregiverEmergencyCard } from "./CaregiverEmergencyCard";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { useToast } from "@/lib/toastContext";
 import { validateExtractedDocument } from "@/lib/validation";
 import {
   downloadClinicalReportHtml,
@@ -38,10 +39,17 @@ import {
 interface ResultsViewProps {
   record: DocumentAnalysisResult;
   onRecordUpdated?: (updated: DocumentAnalysisResult) => void;
+  onSendToPharmacist?: () => void;
 }
 
-export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdated }) => {
-  const { language, activePatientId, ttsNotice, clearTtsNotice } = useAccessibility();
+export const ResultsView: React.FC<ResultsViewProps> = ({
+  record,
+  onRecordUpdated,
+  onSendToPharmacist
+}) => {
+  const { language, activePatientId, activePatient, ttsNotice, clearTtsNotice } = useAccessibility();
+  const { showToast } = useToast();
+  const patientShortName = activePatient?.name?.split(" (")[0].trim() || "Patient";
   const [activeSubTab, setActiveSubTab] = useState<"clinical" | "generics">("clinical");
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
@@ -155,19 +163,115 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
     );
   };
 
+  const hasHighRisk =
+    interactions.some((i) => i.severity === "HIGH") ||
+    redFlags.some((f) => f.level === "EMERGENCY");
+  const hasCaution =
+    !hasHighRisk &&
+    (interactions.length > 0 ||
+      redFlags.some((f) => f.level === "WARNING") ||
+      uncertainFields.length > 0 ||
+      validationSummary.status === "needs_review");
+
+  const verdictConfig = hasHighRisk
+    ? {
+        wrapper:
+          "bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/70 border-s-4 border-s-rose-600 text-rose-950 dark:text-rose-100",
+        badge:
+          "bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800",
+        title: "Clinical Safety Verdict: High-Risk Alert Detected",
+        subtitle:
+          interactions.length > 0
+            ? `${interactions.length} interaction/allergy flag(s) detected against ${patientShortName}'s history.`
+            : `${redFlags.length} emergency red-flag warning(s) require immediate clinical attention.`
+      }
+    : hasCaution
+    ? {
+        wrapper:
+          "bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-900/70 border-s-4 border-s-amber-500 text-amber-950 dark:text-amber-100",
+        badge:
+          "bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800",
+        title: "Clinical Safety Verdict: Caution — Review Recommended",
+        subtitle:
+          uncertainFields.length > 0
+            ? `${uncertainFields.length} uncertain field(s) (<85% confidence) need verification.`
+            : "Mild clinical caution noted; verify instructions with a pharmacist."
+      }
+    : {
+        wrapper:
+          "bg-emerald-50 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-900/70 border-s-4 border-s-emerald-600 text-emerald-950 dark:text-emerald-100",
+        badge:
+          "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800",
+        title: isVerificationApproved
+          ? "Clinical Safety Verdict: Pharmacist Verified & Clear"
+          : "Clinical Safety Verdict: Clear — No Conflicts Detected",
+        subtitle: `All ${medicines.length || record.biomarkers?.length || 0} extracted item(s) checked against ${patientShortName}'s profile.`
+      };
+
   return (
     <div className="space-y-6">
       {ttsNotice && (
-        <div className="rounded-2xl p-3.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
+        <div className="rounded-2xl p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
           <span>{ttsNotice}</span>
-          <button type="button" onClick={clearTtsNotice} className="font-bold underline shrink-0">
+          <button type="button" data-compact-btn onClick={clearTtsNotice} className="font-bold underline shrink-0">
             Dismiss
           </button>
         </div>
       )}
 
-      {/* AI Confidence Dashboard + Validation Engine + Download Clinical Report Toolbar */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all space-y-4">
+      {/* Top Clinical Safety Verdict Banner + Primary / Secondary Actions */}
+      <div className={`rounded-2xl p-5 border shadow-2xs space-y-4 ${verdictConfig.wrapper}`}>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${verdictConfig.badge}`}>
+              {hasHighRisk ? (
+                <ShieldAlert className="w-3.5 h-3.5" />
+              ) : hasCaution ? (
+                <AlertTriangle className="w-3.5 h-3.5" />
+              ) : (
+                <ShieldCheck className="w-3.5 h-3.5" />
+              )}
+              <span>{isVerificationApproved ? "Verified" : hasHighRisk ? "High Risk" : hasCaution ? "Needs Review" : "Safe"}</span>
+            </span>
+            <h2 className="text-base sm:text-lg font-bold tracking-tight">{verdictConfig.title}</h2>
+            <p className="text-xs opacity-90">{verdictConfig.subtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 no-print shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const outcome = openPrintableClinicalReport(record, patientProfile, patientSchedules);
+                if (outcome.popupBlocked) {
+                  showToast({
+                    variant: "warning",
+                    title: "Popup Blocked",
+                    message: "Print popup was blocked by your browser — downloaded the HTML clinical report instead."
+                  });
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-teal-700 text-white text-xs font-semibold transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Export Clinical Report</span>
+            </button>
+
+            {onSendToPharmacist && (
+              <button
+                type="button"
+                onClick={onSendToPharmacist}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                <span>{isVerificationApproved ? "View in Pharmacist Queue" : "Send to Pharmacist"}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* AI Confidence Dashboard + Validation Engine + Export Formats */}
+      <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70 shrink-0">
@@ -234,33 +338,25 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
             </div>
           </div>
 
-          {/* Download Clinical Report Action Buttons */}
+          {/* Secondary Clinical Report Downloads (.HTML / .TXT) */}
           <div className="flex flex-wrap items-center gap-2 no-print">
             <button
               type="button"
-              onClick={() => openPrintableClinicalReport(record, patientProfile, patientSchedules)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-bold shadow-xs transition-all"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Download Clinical Report (PDF)</span>
-            </button>
-            <button
-              type="button"
               onClick={() => downloadClinicalReportHtml(record, patientProfile, patientSchedules)}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
               title="Download standalone HTML report"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>.HTML</span>
+              <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+              <span>Export .HTML</span>
             </button>
             <button
               type="button"
               onClick={() => downloadClinicalReportTxt(record, patientProfile, patientSchedules)}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
               title="Download plain-text clinical report"
             >
-              <FileText className="w-3.5 h-3.5" />
-              <span>.TXT</span>
+              <FileText className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+              <span>Export .TXT</span>
             </button>
           </div>
         </div>
@@ -371,10 +467,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                 </h3>
                 <p className="text-xs text-rose-800 dark:text-rose-200/90 font-medium">
                   {isUrdu
-                    ? "امی کی موجودہ ادویات (لوپرین) اور نئے نسخے کے مابین جانچ کی گئی ہے۔"
+                    ? `${patientShortName} کی موجودہ ادویات اور الرجی کے ساتھ جانچ کی گئی ہے۔`
                     : isRoman
-                    ? "Ammi ki pehle se mojood adwiyat (Loprin 75mg) aur allergies ke sath cross-check kiya gaya hai."
-                    : "Cross-checked against Ammi's active DB medications & documented allergies."}
+                    ? `${patientShortName} ki pehle se mojood adwiyat aur allergies ke sath cross-check kiya gaya hai.`
+                    : `Cross-checked against ${patientShortName}'s active DB medications & documented allergies.`}
                 </p>
               </div>
             </div>
@@ -496,7 +592,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
       )}
 
       {/* Accessible Multilingual Summary Card */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all border border-slate-200/80 dark:border-slate-800">
+      <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 sm:p-6 shadow-2xs transition-colors border border-[#E2E8F0] dark:border-[#1E293B]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-2 bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 rounded-xl border border-teal-200/70 dark:border-teal-800/70 shrink-0">
@@ -587,10 +683,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ record, onRecordUpdate
                     ref={(el) => {
                       medCardRefs.current[idx] = el;
                     }}
-                    className={`bg-white dark:bg-slate-900/90 rounded-2xl p-5 border shadow-sm hover:shadow-md transition-all flex flex-col justify-between ${
+                    className={`bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-2xs transition-colors flex flex-col justify-between ${
                       isLowConfidence
-                        ? "border-amber-300 dark:border-amber-700 ring-2 ring-amber-200/60 dark:ring-amber-900/40"
-                        : "border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700"
+                        ? "border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/70 dark:ring-amber-900/50"
+                        : "border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#0D9488]/60 dark:hover:border-teal-700"
                     }`}
                   >
                     <div>

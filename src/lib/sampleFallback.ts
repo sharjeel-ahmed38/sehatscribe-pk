@@ -198,7 +198,7 @@ export function buildRateLimitedChatFallback(
   }
 ): string {
   const q = message.toLowerCase();
-  const patientName = patient?.name || "Ammi (Salma Bibi)";
+  const patientName = patient?.name || "Patient";
   const activeMeds = patient?.activeMedications?.map((m) => `${m.name} ${m.dosage}`).join(", ") || "Glucophage 500mg, Loprin 75mg";
   const allergies = patient?.allergies?.join(", ") || "Sulfa Drugs, Penicillin sensitivity (mild)";
   const docMeds = documentContext?.medicines?.map((m) => `${m.name} ${m.strength || ""}`.trim()).filter(Boolean) || [];

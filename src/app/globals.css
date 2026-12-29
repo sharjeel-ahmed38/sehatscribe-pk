@@ -7,51 +7,94 @@
 }
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border-hairline: #e2e8f0;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --accent-primary: #0d9488;
 }
 
 html.dark {
-  --background: #090d16;
-  --foreground: #f8fafc;
+  --surface-canvas: #0b1120;
+  --surface-card: #111827;
+  --surface-muted: #0f172a;
+  --border-hairline: #1e293b;
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #94a3b8;
+  --accent-primary: #14b8a6;
   color-scheme: dark;
 }
 
 @layer base {
   body {
-    background-color: #f8fafc;
-    background-image: radial-gradient(
-      ellipse 85% 32% at 50% 0%,
-      rgba(13, 148, 136, 0.085),
-      transparent 72%
-    );
-    background-repeat: no-repeat;
-    color: var(--foreground);
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
     font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  html.dark body {
-    background-color: #090d16;
-    background-image: radial-gradient(
-      ellipse 85% 34% at 50% 0%,
-      rgba(20, 184, 166, 0.14),
-      transparent 72%
-    );
-    color: #f8fafc;
+  /* Calm high-contrast border & typography boosts independent of Dark Mode */
+  html.high-contrast {
+    --border-hairline: #0f172a;
+  }
+
+  html.dark.high-contrast {
+    --border-hairline: #f8fafc;
+  }
+
+  html.high-contrast body {
+    color: #020617;
+  }
+
+  html.dark.high-contrast body {
+    color: #ffffff;
   }
 }
 
-/* Crisp Urdu Script Typography */
+html.high-contrast [class*="border-slate-200"],
+html.high-contrast [class*="border-slate-100"] {
+  border-color: #334155 !important;
+}
+
+html.dark.high-contrast [class*="border-slate-800"],
+html.dark.high-contrast [class*="border-slate-700"] {
+  border-color: #94a3b8 !important;
+}
+
+html.high-contrast [class*="text-slate-500"],
+html.high-contrast [class*="text-slate-400"] {
+  color: #1e293b !important;
+}
+
+html.dark.high-contrast [class*="text-slate-400"],
+html.dark.high-contrast [class*="text-slate-500"] {
+  color: #e2e8f0 !important;
+}
+
+html.high-contrast *:focus-visible {
+  outline: 3px solid #0d9488 !important;
+  outline-offset: 2px !important;
+}
+
+html.dark.high-contrast *:focus-visible {
+  outline: 3px solid #2dd4bf !important;
+  outline-offset: 2px !important;
+}
+
+/* Crisp Urdu Script Typography with relaxed line-height */
 [dir="rtl"],
 .font-urdu {
   font-family: var(--font-noto-arabic), "Segoe UI", Tahoma, sans-serif;
-  line-height: 1.95;
+  line-height: 2;
 }
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -60,46 +103,41 @@ html.dark {
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s ease-out both;
+  animation: fadeIn 0.22s ease-out both;
 }
 
-/* Elderly / Large Font Mode (Smooth tactile scaling without overflow) */
-.elderly-scale {
-  font-size: 1.09rem;
+/* Elderly / Large Text Mode — independent scaling without layout clipping */
+html.elderly-scale {
+  font-size: 18px;
 }
 
 .elderly-scale p,
 .elderly-scale li,
 .elderly-scale td,
-.elderly-scale th {
-  font-size: 1.05rem;
-  line-height: 1.65;
+.elderly-scale th,
+.elderly-scale span {
   overflow-wrap: anywhere;
 }
 
-.elderly-scale button,
-.elderly-scale label {
-  min-height: 46px;
+.elderly-scale button:not([data-compact-btn]),
+.elderly-scale input,
+.elderly-scale select {
+  min-height: 44px;
 }
 
-.elderly-scale input {
-  min-height: 48px;
-  font-size: 1.05rem;
-}
-
-/* Clean Print Stylesheet for Pill Chart & ER Handout */
+/* Clean Print Stylesheet */
 @media print {
   header,
   footer,
+  nav,
   button,
   .no-print {
     display: none !important;
   }
   body,
   main {
-    background: white !important;
-    background-image: none !important;
-    color: black !important;
+    background: #ffffff !important;
+    color: #000000 !important;
     padding: 0 !important;
     margin: 0 !important;
   }

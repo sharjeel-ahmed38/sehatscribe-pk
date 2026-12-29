@@ -1,26 +1,32 @@
 "use client";
 
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   HeartPulse,
   Sun,
   Moon,
+  Eye,
   Type,
-  Users,
+  SlidersHorizontal,
   Cpu,
   CalendarCheck2,
+  ClipboardCheck,
   FolderHeart,
   BarChart3,
-  UserCheck,
   HeartHandshake,
-  Stethoscope
+  Stethoscope,
+  Users,
+  ChevronDown,
+  X
 } from "lucide-react";
 import { useAccessibility } from "@/lib/accessibilityContext";
-import { UserRole } from "@/lib/types";
+import { Language } from "@/lib/types";
+
+export type AppTab = "workspace" | "schedule" | "queue" | "history" | "impact";
 
 interface HeaderProps {
-  activeTab: "workspace" | "schedule" | "history" | "impact";
-  setActiveTab: (tab: "workspace" | "schedule" | "history" | "impact") => void;
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
@@ -29,214 +35,460 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
     setLanguage,
     role,
     setRole,
+    darkMode,
+    toggleDarkMode,
     highContrast,
     toggleHighContrast,
     elderlyMode,
-    toggleElderlyMode
+    toggleElderlyMode,
+    activePatientId,
+    setActivePatientId,
+    patients,
+    activePatient
   } = useAccessibility();
 
-  const roles: { id: UserRole; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: "patient", label: "Patient", icon: UserCheck },
-    { id: "caregiver", label: "Caregiver", icon: HeartHandshake },
-    { id: "pharmacist", label: "Pharmacist", icon: Stethoscope }
-  ];
+  const [displayOpen, setDisplayOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
-  const navItems: {
-    id: HeaderProps["activeTab"];
+  useEffect(() => {
+    if (!displayOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setDisplayOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDisplayOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [displayOpen]);
+
+  const primaryTabs: {
+    id: AppTab;
     label: string;
+    mobileLabel: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     {
       id: "workspace",
-      label: language === "urdu" ? "ایجنٹ ورک اسپیس" : "Agent Workspace",
+      label: language === "urdu" ? "ورک اسپیس" : "Workspace",
+      mobileLabel: "Workspace",
       icon: Cpu
     },
     {
       id: "schedule",
-      label: language === "urdu" ? "روزانہ شیڈول" : "Daily Pill Schedule",
+      label: language === "urdu" ? "شیڈول" : "Schedule",
+      mobileLabel: "Schedule",
       icon: CalendarCheck2
     },
     {
-      id: "history",
-      label: language === "urdu" ? "میڈیکل ریکارڈ" : "Records & History",
-      icon: FolderHeart
-    },
-    {
-      id: "impact",
-      label: language === "urdu" ? "کارکردگی اور آرکیٹیکچر" : "Impact & Architecture",
-      icon: BarChart3
+      id: "queue",
+      label: language === "urdu" ? "فارماسسٹ" : "Pharmacist Queue",
+      mobileLabel: "Queue",
+      icon: ClipboardCheck
     }
   ];
 
-  return (
-    <header className="sticky top-0 z-40 backdrop-blur-md bg-white/85 dark:bg-slate-950/85 border-b border-slate-200/80 dark:border-slate-800 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Top Row: Brand, 1-Click Role Switcher, Language & Dark Mode */}
-        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-          {/* Brand Mark */}
-          <button
-            type="button"
-            onClick={() => setActiveTab("workspace")}
-            className="flex items-center gap-3 text-start focus:outline-none group"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 flex items-center justify-center text-white shadow-sm shadow-teal-700/20 group-hover:shadow-md transition-all shrink-0">
-              <HeartPulse className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-slate-50">
-                  Sehat<span className="text-teal-700 dark:text-teal-400">Scribe</span>{" "}
-                  <span className="text-xs font-black px-1.5 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/70">
-                    PK
-                  </span>
-                </span>
-                <span className="hidden xl:inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800">
-                  DevFest PK 2026 • Gemini AI
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block truncate">
-                Clinical Safety, Drug Versioning &amp; Multilingual Care
-              </p>
-            </div>
-          </button>
+  const isPharmacist = role === "pharmacist";
+  const patientShortLabel = activePatient
+    ? `${activePatient.name.split(" (")[0].trim()} • ${activePatient.age}y`
+    : "Loading...";
 
-          {/* Right Controls: 1-Click Role Switcher + Family Pill + Language + Dark/Accessibility */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* 1-Click Role Switcher: Patient | Caregiver | Pharmacist */}
-            <div
-              role="group"
-              aria-label="Clinical Role Switcher"
-              className="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800"
+  return (
+    <>
+      {/* Single-Row Sticky Clinical App Bar (h-16) */}
+      <header className="sticky top-0 z-40 h-16 bg-white/90 dark:bg-[#0B1120]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B] transition-colors">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          {/* Left: Brand Mark + Primary Pill Navigation Tabs */}
+          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
+            <button
+              type="button"
+              data-compact-btn
+              onClick={() => setActiveTab("workspace")}
+              className="flex items-center gap-2.5 text-start focus:outline-none shrink-0 group"
             >
-              {roles.map((r) => {
-                const RIcon = r.icon;
-                const active = role === r.id;
+              <div className="w-9 h-9 rounded-xl bg-[#0D9488] flex items-center justify-center text-white shadow-xs group-hover:bg-teal-700 transition-colors shrink-0">
+                <HeartPulse className="w-5 h-5" />
+              </div>
+              <span className="font-bold text-base tracking-tight text-[#0F172A] dark:text-[#F1F5F9] whitespace-nowrap">
+                SehatScribe <span className="text-[#0D9488] dark:text-teal-400">PK</span>
+              </span>
+            </button>
+
+            <nav
+              aria-label="Primary navigation"
+              className="hidden md:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B]"
+            >
+              {primaryTabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
                 return (
                   <button
-                    key={r.id}
+                    key={tab.id}
                     type="button"
-                    onClick={() => setRole(r.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
+                    data-compact-btn
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                       active
-                        ? "bg-slate-900 dark:bg-teal-600 text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                        ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
                     }`}
                   >
-                    <RIcon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{r.label}</span>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tab.label}</span>
                   </button>
                 );
               })}
+            </nav>
+          </div>
+
+          {/* Right: Patient Switcher, 1-Click Role Toggle, EN / اردو Toggle, Display Popover */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Compact Patient Switcher Dropdown */}
+            <div className="relative hidden sm:flex items-center">
+              <Users className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 absolute start-2.5 pointer-events-none" />
+              <select
+                aria-label="Active Patient Profile"
+                value={activePatient?.id || activePatientId}
+                onChange={(e) => setActivePatientId(e.target.value)}
+                data-compact-btn
+                className="appearance-none h-9 ps-8 pe-7 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/30 cursor-pointer max-w-[165px] truncate"
+              >
+                {patients.length === 0 ? (
+                  <option value={activePatientId}>{patientShortLabel}</option>
+                ) : (
+                  patients.map((p) => {
+                    const shortName = p.name.split(" (")[0].trim() || p.name;
+                    return (
+                      <option key={p.id} value={p.id}>
+                        {shortName} • {p.age}y
+                      </option>
+                    );
+                  })
+                )}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute end-2 pointer-events-none" />
             </div>
 
-            {/* Compact Family Profile Pill */}
-            <div
-              className="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs"
-              title="Active Family Patient Profile"
+            {/* 1-Click Role Switcher (Caregiver / Pharmacist) */}
+            <button
+              type="button"
+              data-compact-btn
+              onClick={() => setRole(isPharmacist ? "caregiver" : "pharmacist")}
+              title="Click to switch between Caregiver and Pharmacist Demo Role"
+              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap ${
+                isPharmacist
+                  ? "bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800"
+                  : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700"
+              }`}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <Users className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-              <span className="font-bold text-slate-800 dark:text-slate-200">Ammi • 64y</span>
-            </div>
+              {isPharmacist ? (
+                <Stethoscope className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <HeartHandshake className="w-3.5 h-3.5 shrink-0 text-[#0D9488] dark:text-teal-400" />
+              )}
+              <span>{isPharmacist ? "Pharmacist" : "Caregiver"}</span>
+            </button>
 
-            {/* Segmented Language Selector */}
-            <div className="inline-flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800">
+            {/* Compact EN / اردو Pill Toggle */}
+            <div
+              role="group"
+              aria-label="Language toggle"
+              className="inline-flex items-center h-9 p-0.5 rounded-xl bg-slate-100 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B]"
+            >
               <button
                 type="button"
-                onClick={() => setLanguage("en")}
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
-                  language === "en"
-                    ? "bg-white dark:bg-slate-800 text-teal-800 dark:text-teal-300 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                data-compact-btn
+                onClick={() => setLanguage(language === "urdu" ? "roman_urdu" : "en")}
+                className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all ${
+                  language !== "urdu"
+                    ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
                 }`}
               >
                 EN
               </button>
               <button
                 type="button"
-                onClick={() => setLanguage("roman_urdu")}
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
-                  language === "roman_urdu"
-                    ? "bg-white dark:bg-slate-800 text-teal-800 dark:text-teal-300 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                Roman
-              </button>
-              <button
-                type="button"
+                data-compact-btn
                 onClick={() => setLanguage("urdu")}
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all font-urdu ${
+                className={`h-8 px-2.5 rounded-lg text-xs font-semibold font-urdu transition-all leading-none flex items-center ${
                   language === "urdu"
-                    ? "bg-white dark:bg-slate-800 text-teal-800 dark:text-teal-300 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
                 }`}
               >
                 اردو
               </button>
             </div>
 
-            {/* Dark Mode Toggle */}
-            <button
-              type="button"
-              onClick={toggleHighContrast}
-              className={`p-2 rounded-xl text-xs font-semibold transition-all border ${
-                highContrast
-                  ? "bg-slate-900 text-amber-300 border-slate-700 hover:bg-slate-800 shadow-xs"
-                  : "bg-white text-slate-700 border-slate-200/80 hover:bg-slate-100"
-              }`}
-              title={highContrast ? "Switch to Light Mode" : "Switch to Flagship Dark Mode"}
-              aria-label="Toggle Dark Mode"
-              aria-pressed={highContrast}
-            >
-              {highContrast ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            {/* Single Display Popover Button */}
+            <div className="relative" ref={popoverRef}>
+              <button
+                type="button"
+                data-compact-btn
+                onClick={() => setDisplayOpen((prev) => !prev)}
+                aria-expanded={displayOpen}
+                aria-haspopup="dialog"
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all ${
+                  displayOpen || darkMode || highContrast || elderlyMode
+                    ? "bg-teal-50/80 dark:bg-[#111827] text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800/80"
+                    : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-700"
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Display</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={toggleElderlyMode}
-              className={`p-2 rounded-xl text-xs font-bold transition-all border ${
-                elderlyMode
-                  ? "bg-teal-700 text-white border-teal-800 shadow-xs"
-                  : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-              title="Elderly / Large Text Mode"
-              aria-label="Toggle Large Text Mode"
-              aria-pressed={elderlyMode}
-            >
-              <Type className="w-4 h-4" />
-            </button>
+              {displayOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Display and Accessibility Preferences"
+                  className="absolute end-0 mt-2 w-72 rounded-2xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] shadow-xl p-4 space-y-4 z-50 animate-fadeIn"
+                >
+                  <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1E293B] pb-2.5">
+                    <span className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                      Display &amp; Accessibility
+                    </span>
+                    <button
+                      type="button"
+                      data-compact-btn
+                      onClick={() => setDisplayOpen(false)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      aria-label="Close display settings"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Mobile Patient & Role controls inside popover on small screens */}
+                  <div className="space-y-2.5 sm:hidden">
+                    <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Patient Profile
+                    </label>
+                    <select
+                      value={activePatient?.id || activePatientId}
+                      onChange={(e) => setActivePatientId(e.target.value)}
+                      className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]"
+                    >
+                      {patients.length === 0 ? (
+                        <option value={activePatientId}>{patientShortLabel}</option>
+                      ) : (
+                        patients.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.age}y)
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2 md:hidden">
+                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Clinical Role
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(["caregiver", "pharmacist"] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          data-compact-btn
+                          onClick={() => setRole(r)}
+                          className={`py-1.5 px-2.5 rounded-xl text-xs font-semibold border capitalize transition-colors ${
+                            role === r
+                              ? "bg-[#0D9488] text-white border-[#0D9488]"
+                              : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                          }`}
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Independent Display Toggles */}
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      data-compact-btn
+                      onClick={toggleDarkMode}
+                      aria-pressed={darkMode}
+                      className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700 transition-colors"
+                    >
+                      <span className="flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                        {darkMode ? (
+                          <Moon className="w-4 h-4 text-teal-400" />
+                        ) : (
+                          <Sun className="w-4 h-4 text-amber-500" />
+                        )}
+                        Dark Mode
+                      </span>
+                      <span
+                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                          darkMode ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+                        }`}
+                      >
+                        <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-compact-btn
+                      onClick={toggleHighContrast}
+                      aria-pressed={highContrast}
+                      className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700 transition-colors"
+                    >
+                      <span className="flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                        <Eye className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
+                        High Contrast
+                      </span>
+                      <span
+                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                          highContrast ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+                        }`}
+                      >
+                        <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-compact-btn
+                      onClick={toggleElderlyMode}
+                      aria-pressed={elderlyMode}
+                      className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700 transition-colors"
+                    >
+                      <span className="flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                        <Type className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
+                        Elderly Large Text
+                      </span>
+                      <span
+                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                          elderlyMode ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+                        }`}
+                      >
+                        <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Reading Script */}
+                  <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Reading Script
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: "en", label: "English" },
+                          { id: "roman_urdu", label: "Roman" },
+                          { id: "urdu", label: "اردو" }
+                        ] as { id: Language; label: string }[]
+                      ).map((langOpt) => (
+                        <button
+                          key={langOpt.id}
+                          type="button"
+                          data-compact-btn
+                          onClick={() => setLanguage(langOpt.id)}
+                          className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors ${
+                            language === langOpt.id
+                              ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
+                              : "bg-slate-50 dark:bg-[#0B1120] text-slate-600 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                          }`}
+                        >
+                          {langOpt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Secondary Views (History & Architecture) */}
+                  <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Clinical Records &amp; Architecture
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        data-compact-btn
+                        onClick={() => {
+                          setActiveTab("history");
+                          setDisplayOpen(false);
+                        }}
+                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${
+                          activeTab === "history"
+                            ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
+                            : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                        }`}
+                      >
+                        <FolderHeart className="w-3.5 h-3.5" />
+                        <span>History</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-compact-btn
+                        onClick={() => {
+                          setActiveTab("impact");
+                          setDisplayOpen(false);
+                        }}
+                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${
+                          activeTab === "impact"
+                            ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
+                            : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                        }`}
+                      >
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        <span>Impact</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
+      </header>
 
-        {/* Bottom Row: Segmented Pill Navigation */}
-        <div className="pb-3 pt-0.5 overflow-x-auto">
-          <nav
-            aria-label="Primary sections"
-            className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 min-w-max"
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 ${
-                    isActive
-                      ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm"
-                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/80"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
-    </header>
+      {/* Mobile Bottom Navigation Bar (< md) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] grid grid-cols-4 px-2 no-print"
+      >
+        {[
+          ...primaryTabs,
+          {
+            id: "history" as AppTab,
+            label: "History",
+            mobileLabel: "History",
+            icon: FolderHeart
+          }
+        ].map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-compact-btn
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors ${
+                isActive
+                  ? "text-[#0D9488] dark:text-teal-400"
+                  : "text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="truncate max-w-[72px]">{item.mobileLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </>
   );
 };

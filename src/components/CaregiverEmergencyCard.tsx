@@ -34,7 +34,7 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
   const copySummary = async () => {
     const lines = [
       `🚨 *SEHATSCRIBE CAREGIVER & DOCTOR SUMMARY*`,
-      `Patient: ${patient?.name || "Ammi (Salma Bibi)"} (${patient?.age || 64}y, ${patient?.gender || "female"})`,
+      `Patient: ${patient?.name || "Patient"} (${patient?.age ?? "—"}y, ${patient?.gender || "—"})`,
       `Chronic: ${patient?.chronicConditions.join(", ") || "N/A"}`,
       `Allergies: ${patient?.allergies.join(", ") || "None recorded"}`,
       ``,
@@ -113,7 +113,7 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
             Patient &amp; Active DB Meds
           </span>
           <p className="font-bold text-slate-900 dark:text-slate-50">
-            {patient?.name || "Ammi (Salma Bibi)"} ({patient?.age || 64}y)
+            {patient?.name || "Patient"} ({patient?.age ?? "—"}y)
           </p>
           <p className="text-slate-600 dark:text-slate-300 mt-1">
             <strong>Allergies:</strong> {patient?.allergies.join(", ") || "None"}

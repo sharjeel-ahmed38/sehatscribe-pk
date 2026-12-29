@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { useToast } from "@/lib/toastContext";
 import { openPrintableClinicalReport } from "@/lib/reportGenerator";
 
 interface CaregiverDashboardBannerProps {
@@ -20,6 +21,7 @@ interface CaregiverDashboardBannerProps {
 
 export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> = ({ onOpenSchedule }) => {
   const { activePatientId, language } = useAccessibility();
+  const { showToast } = useToast();
   const [patient, setPatient] = useState<PatientProfile | null>(null);
   const [schedules, setSchedules] = useState<MedicationScheduleItem[]>([]);
   const [records, setRecords] = useState<DocumentAnalysisResult[]>([]);
@@ -48,7 +50,7 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
   const exportWhatsAppCarePlan = async () => {
     const lines = [
       `👨‍👩‍👧 *SEHATSCRIBE FAMILY CAREGIVER REPORT*`,
-      `Patient: ${patient?.name || "Ammi (Salma Bibi)"} (${patient?.age || 64}y)`,
+      `Patient: ${patient?.name || "Patient"}${patient?.age ? ` (${patient.age}y)` : ""}`,
       `Allergies: ${patient?.allergies.join(", ") || "None"}`,
       `Today's Adherence: ${adherence}% (${takenDoses.length}/${schedules.length} doses taken)`,
       ``,
@@ -71,9 +73,18 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
     try {
       await navigator.clipboard.writeText(lines);
       setCopied(true);
+      showToast({
+        variant: "success",
+        title: "Care Plan Copied",
+        message: "Caregiver WhatsApp care plan copied to clipboard."
+      });
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      // Clipboard unsupported fallback
+      showToast({
+        variant: "error",
+        title: "Clipboard Copy Failed",
+        message: "Could not access clipboard. Check browser permissions."
+      });
     }
   };
 
@@ -88,8 +99,8 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
             <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-800/70">
               Caregiver Family Command View
             </span>
-            <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 mt-1">
-              {patient?.name || "Ammi (Salma Bibi)"} — Adherence &amp; Emergency Monitoring
+            <h2 className="text-lg font-extrabold text-[#0F172A] dark:text-[#F1F5F9] mt-1">
+              {patient?.name || "Active Patient"} — Adherence &amp; Emergency Monitoring
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Live family adherence ({adherence}%), missed/pending dose alerts &amp; 1-click WhatsApp care plan export.
@@ -109,7 +120,16 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
           {records[0] && (
             <button
               type="button"
-              onClick={() => openPrintableClinicalReport(records[0], patient, schedules)}
+              onClick={() => {
+                const outcome = openPrintableClinicalReport(records[0], patient, schedules);
+                if (outcome.popupBlocked) {
+                  showToast({
+                    variant: "warning",
+                    title: "Popup Blocked",
+                    message: "Print popup was blocked by your browser — downloaded the HTML clinical report instead."
+                  });
+                }
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition-colors"
             >
               <Printer className="w-4 h-4 text-teal-700 dark:text-teal-400" />

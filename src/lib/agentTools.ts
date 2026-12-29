@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { generateContentWithFallback, TokenUsageSummary } from "./gemini";
-import { SehatDatabase } from "./db";
+import { getKarachiDateString, SehatDatabase } from "./db";
 import { validateExtractedDocument } from "./validation";
 import {
   findPakistaniGenericsForMed,
@@ -250,11 +250,11 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
   },
 
   // Tool 2: Check Drug Interactions, Allergy Conflicts & Duplicate Therapy
-  check_drug_interactions: (newMedicines: string[], patientId: string): DrugInteraction[] => {
+  check_drug_interactions: async (newMedicines: string[], patientId: string): Promise<DrugInteraction[]> => {
     if (!newMedicines || newMedicines.length === 0) {
       return [];
     }
-    const patient = SehatDatabase.getPatientById(patientId);
+    const patient = await SehatDatabase.getPatientById(patientId);
     const existingMeds = patient ? patient.activeMedications.map((m) => m.name) : [];
     const allergies = patient?.allergies || [];
     const allMeds = [...newMedicines, ...existingMeds];
@@ -278,15 +278,17 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
   },
 
   // Tool 2b: Longitudinal Prescription Comparison vs Patient's Prior Prescription & Active DB Meds
-  compare_prescription_with_history: (
+  compare_prescription_with_history: async (
     patientId: string,
     extractedMedicines?: DocumentAnalysisResult["medicines"],
     excludeRecordId?: string
-  ): PrescriptionDiffItem[] => {
+  ): Promise<PrescriptionDiffItem[]> => {
     if (!extractedMedicines || extractedMedicines.length === 0) return [];
-    const patient = SehatDatabase.getPatientById(patientId);
+    const [patient, previousRx] = await Promise.all([
+      SehatDatabase.getPatientById(patientId),
+      SehatDatabase.getLatestPrescription(patientId, excludeRecordId)
+    ]);
     const existingMeds = patient?.activeMedications || [];
-    const previousRx = SehatDatabase.getLatestPrescription(patientId, excludeRecordId);
     return comparePrescriptionWithHistory(
       extractedMedicines.map((m) => ({ name: m.name, strength: m.strength, frequency: m.frequency })),
       existingMeds.map((m) => ({ name: m.name, dosage: m.dosage, frequency: m.frequency })),
@@ -431,10 +433,10 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
   },
 
   // Tool 5: Save Medication Schedule into Database
-  save_medication_schedule: (patientId: string, extractedMedicines: DocumentAnalysisResult["medicines"]) => {
+  save_medication_schedule: async (patientId: string, extractedMedicines: DocumentAnalysisResult["medicines"]) => {
     if (!extractedMedicines || extractedMedicines.length === 0) return [];
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getKarachiDateString();
     const newItems: MedicationScheduleItem[] = [];
     const newActiveMeds: ActiveMedication[] = [];
 
@@ -467,8 +469,8 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
       }
     }
 
-    SehatDatabase.saveScheduleItems(newItems);
-    SehatDatabase.updatePatientMedications(patientId, newActiveMeds);
+    await SehatDatabase.saveScheduleItems(newItems);
+    await SehatDatabase.updatePatientMedications(patientId, newActiveMeds);
     return newItems;
   },
 
@@ -500,7 +502,7 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
     newName: string,
     newStrength: string
   ): Promise<DocumentAnalysisResult | null> => {
-    const existing = SehatDatabase.getRecordById(recordId);
+    const existing = await SehatDatabase.getRecordById(recordId);
     if (!existing || !existing.medicines || !existing.medicines[medicineIndex]) {
       return null;
     }
@@ -518,8 +520,8 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
     );
 
     const medNames = updatedMedicines.map((m) => m.name);
-    const prescriptionDiff = AgentTools.compare_prescription_with_history(patientId, updatedMedicines, recordId);
-    const detectedInteractions = AgentTools.check_drug_interactions(medNames, patientId);
+    const prescriptionDiff = await AgentTools.compare_prescription_with_history(patientId, updatedMedicines, recordId);
+    const detectedInteractions = await AgentTools.check_drug_interactions(medNames, patientId);
     const validation = validateExtractedDocument({
       documentType: existing.documentType,
       medicines: updatedMedicines
@@ -559,8 +561,8 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
       validation
     };
 
-    SehatDatabase.saveRecord(updatedRecord);
-    SehatDatabase.appendAuditLog({
+    await SehatDatabase.saveRecord(updatedRecord);
+    await SehatDatabase.appendAuditLog({
       id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       recordId,
       patientId,
@@ -569,7 +571,7 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
       summary: `Corrected "${previousMed.name} ${previousMed.strength}" → "${newName.trim()} ${newStrength.trim()}". Re-ran safety (${detectedInteractions.length} alerts).`,
       timestamp: new Date().toISOString()
     });
-    AgentTools.save_medication_schedule(patientId, [updatedMedicines[medicineIndex]]);
+    await AgentTools.save_medication_schedule(patientId, [updatedMedicines[medicineIndex]]);
     return updatedRecord;
   }
 };
