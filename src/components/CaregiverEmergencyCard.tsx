@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import { Share2, Printer, ShieldAlert, Check, HeartPulse } from "lucide-react";
 import { DocumentAnalysisResult, PatientProfile } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { useToast } from "@/lib/toastContext";
+import { getLocalizedRedFlagLevel, getLocalizedSeverity, getTranslations } from "@/lib/i18n";
 
 interface CaregiverEmergencyCardProps {
   record: DocumentAnalysisResult;
@@ -11,6 +13,9 @@ interface CaregiverEmergencyCardProps {
 
 export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ record }) => {
   const { activePatientId, language } = useAccessibility();
+  const { showToast } = useToast();
+  const t = getTranslations(language);
+  const isUrdu = language === "urdu";
   const [patient, setPatient] = useState<PatientProfile | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -42,13 +47,13 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
       extractedMedsList.length > 0 ? `📄 *New Prescription:* ${extractedMedsList.join(", ")}` : ``,
       interactions.length > 0
         ? `\n⚠️ *CRITICAL INTERACTIONS:*\n${interactions
-            .map((i) => `- [${i.severity}] ${i.drugsInvolved.join(" + ")}: ${i.recommendation.roman_urdu}`)
-            .join("\n")}`
+          .map((i) => `- [${i.severity}] ${i.drugsInvolved.join(" + ")}: ${i.recommendation.roman_urdu}`)
+          .join("\n")}`
         : ``,
       redFlags.length > 0
         ? `\n🚩 *RED-FLAG SYMPTOMS / WARNINGS:*\n${redFlags
-            .map((f) => `- [${f.level}] ${f.title.en}: ${f.actionRequired.en}`)
-            .join("\n")}`
+          .map((f) => `- [${f.level}] ${f.title.en}: ${f.actionRequired.en}`)
+          .join("\n")}`
         : ``,
       ``,
       `📝 *Summary:* ${record.summary[language] || record.summary.en}`,
@@ -60,29 +65,40 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
     try {
       await navigator.clipboard.writeText(lines);
       setCopied(true);
+      showToast({
+        variant: "success",
+        title: t.schedule.whatsappCopied,
+        message: t.caregiverBanner.whatsappShare
+      });
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      // Clipboard fallback ignored if blocked
+      showToast({
+        variant: "error",
+        title: "Clipboard Error",
+        message: "Could not copy caregiver summary."
+      });
     }
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+    <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs space-y-4 text-start">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 rounded-xl border border-rose-200 dark:border-rose-800/70 shrink-0">
+          <div className="p-2 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 rounded-xl border border-rose-200 dark:border-rose-900/70 shrink-0">
             <HeartPulse className="w-5 h-5" />
           </div>
           <div>
-            <h4 className="font-bold text-slate-900 dark:text-slate-50 text-base">
-              {language === "urdu"
+            <h4 className="font-bold text-[#0F172A] dark:text-[#F1F5F9] text-base">
+              {isUrdu
                 ? "اہلِ خانہ اور ڈاکٹر کے لیے ہنگامی خلاصہ کارڈ"
                 : language === "roman_urdu"
-                ? "Family / Doctor Emergency Alert Card"
-                : "Caregiver & Emergency Alert Card"}
+                  ? "Family / Doctor Emergency Alert Card"
+                  : "Caregiver & Emergency Alert Card"}
             </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              1-click clinical handoff with active meds, drug interactions &amp; red-flag symptoms
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {isUrdu
+                ? "موجودہ ادویات، تعاملات اور ہنگامی علامات کا ایک کلک کلینیکل خلاصہ"
+                : "1-click clinical handoff with active meds, drug interactions & red-flag symptoms"}
             </p>
           </div>
         </div>
@@ -91,67 +107,97 @@ export const CaregiverEmergencyCard: React.FC<CaregiverEmergencyCardProps> = ({ 
           <button
             type="button"
             onClick={copySummary}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-bold shadow-xs transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0D9488] hover:bg-teal-700 text-white text-xs font-semibold transition-colors"
           >
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-            <span>{copied ? "Copied for WhatsApp!" : "Share with Family / Doctor"}</span>
+            {copied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Share2 className="w-3.5 h-3.5 shrink-0" />}
+            <span>
+              {copied
+                ? t.caregiverBanner.whatsappCopied
+                : isUrdu
+                  ? "اہلِ خانہ / ڈاکٹر کو بھیجیں"
+                  : "Share with Family / Doctor"}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => typeof window !== "undefined" && window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200/90 dark:border-slate-700 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-            <span>Print ER Handout</span>
+            <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+            <span>{isUrdu ? "ایمرجنسی کارڈ پرنٹ کریں" : "Print ER Handout"}</span>
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800">
-          <span className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
-            Patient &amp; Active DB Meds
+        <div className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]">
+          <span className="font-bold text-slate-500 dark:text-slate-400 block mb-1">
+            {isUrdu ? "مریض اور جاری ادویات" : "Patient & Active DB Meds"}
           </span>
-          <p className="font-bold text-slate-900 dark:text-slate-50">
-            {patient?.name || "Patient"} ({patient?.age ?? "—"}y)
+          <p className="font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+            <bdi dir="ltr">
+              {patient?.name || t.common.patient} ({patient?.age ?? "—"}y)
+            </bdi>
           </p>
           <p className="text-slate-600 dark:text-slate-300 mt-1">
-            <strong>Allergies:</strong> {patient?.allergies.join(", ") || "None"}
+            <strong>{t.caregiverBanner.allergiesLabel}</strong>{" "}
+            {patient?.allergies.length ? (
+              <bdi dir="ltr">{patient.allergies.join(", ")}</bdi>
+            ) : (
+              t.common.noneRecorded
+            )}
           </p>
           <p className="text-slate-700 dark:text-slate-300 mt-1">
-            <strong>Active:</strong> {activeMedsList.join(", ") || "None"}
+            <strong>{isUrdu ? "جاری ادویات:" : "Active:"}</strong>{" "}
+            {activeMedsList.length ? (
+              <bdi dir="ltr">{activeMedsList.join(", ")}</bdi>
+            ) : (
+              t.common.noneRecorded
+            )}
           </p>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70">
-          <span className="font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 flex items-center gap-1 mb-1">
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Interactions ({interactions.length})
+        <div className="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/70">
+          <span className="font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1 mb-1.5">
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {isUrdu ? `ادویاتی تعاملات (${interactions.length})` : `Interactions (${interactions.length})`}
+            </span>
           </span>
           {interactions.length === 0 ? (
-            <p className="text-slate-600 dark:text-slate-400">No cross-drug conflicts detected.</p>
+            <p className="text-slate-600 dark:text-slate-400">
+              {isUrdu ? "کوئی ادویاتی ٹکراؤ نہیں ملا۔" : "No cross-drug conflicts detected."}
+            </p>
           ) : (
-            <ul className="space-y-1 text-rose-900 dark:text-rose-100 font-medium">
+            <ul className="space-y-1.5 text-rose-900 dark:text-rose-100 font-medium">
               {interactions.map((inter, idx) => (
-                <li key={idx}>
-                  <strong>[{inter.severity}]</strong> {inter.drugsInvolved.join(" + ")}
+                <li key={idx} className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white shrink-0">
+                    {getLocalizedSeverity(inter.severity, language)}
+                  </span>
+                  <bdi dir="ltr">{inter.drugsInvolved.join(" + ")}</bdi>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70">
-          <span className="font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block mb-1">
-            Red-Flag Symptoms ({redFlags.length})
+        <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-900/70">
+          <span className="font-bold text-amber-800 dark:text-amber-300 block mb-1.5">
+            {isUrdu ? `خطرناک علامات (${redFlags.length})` : `Red-Flag Symptoms (${redFlags.length})`}
           </span>
           {redFlags.length === 0 ? (
-            <p className="text-slate-600 dark:text-slate-400">No urgent emergency warning flags.</p>
+            <p className="text-slate-600 dark:text-slate-400">
+              {isUrdu ? "کوئی ہنگامی علامت درج نہیں۔" : "No urgent emergency warning flags."}
+            </p>
           ) : (
-            <ul className="space-y-1 text-amber-950 dark:text-amber-100 font-medium">
+            <ul className="space-y-1.5 text-amber-950 dark:text-amber-100 font-medium">
               {redFlags.map((flag, idx) => (
-                <li key={idx}>
-                  <strong>[{flag.level}]</strong> {flag.title[language] || flag.title.en}
+                <li key={idx} className="flex flex-wrap items-start gap-1.5">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 shrink-0 mt-0.5">
+                    {getLocalizedRedFlagLevel(flag.level, language)}
+                  </span>
+                  <span>{flag.title[language] || flag.title.en}</span>
                 </li>
               ))}
             </ul>

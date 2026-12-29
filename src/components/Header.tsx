@@ -20,6 +20,7 @@ import {
   X
 } from "lucide-react";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { getTranslations } from "@/lib/i18n";
 import { Language } from "@/lib/types";
 
 export type AppTab = "workspace" | "schedule" | "queue" | "history" | "impact";
@@ -47,6 +48,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
     activePatient
   } = useAccessibility();
 
+  const t = getTranslations(language);
   const [displayOpen, setDisplayOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -74,37 +76,37 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
     mobileLabel: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    {
-      id: "workspace",
-      label: language === "urdu" ? "ورک اسپیس" : "Workspace",
-      mobileLabel: "Workspace",
-      icon: Cpu
-    },
-    {
-      id: "schedule",
-      label: language === "urdu" ? "شیڈول" : "Schedule",
-      mobileLabel: "Schedule",
-      icon: CalendarCheck2
-    },
-    {
-      id: "queue",
-      label: language === "urdu" ? "فارماسسٹ" : "Pharmacist Queue",
-      mobileLabel: "Queue",
-      icon: ClipboardCheck
-    }
-  ];
+      {
+        id: "workspace",
+        label: t.header.workspaceTab,
+        mobileLabel: t.header.mobileWorkspace,
+        icon: Cpu
+      },
+      {
+        id: "schedule",
+        label: t.header.scheduleTab,
+        mobileLabel: t.header.mobileSchedule,
+        icon: CalendarCheck2
+      },
+      {
+        id: "queue",
+        label: t.header.queueTab,
+        mobileLabel: t.header.mobileQueue,
+        icon: ClipboardCheck
+      }
+    ];
 
   const isPharmacist = role === "pharmacist";
   const patientShortLabel = activePatient
     ? `${activePatient.name.split(" (")[0].trim()} • ${activePatient.age}y`
-    : "Loading...";
+    : t.common.loading;
 
   return (
     <>
       {/* Single-Row Sticky Clinical App Bar (h-16) */}
       <header className="sticky top-0 z-40 h-16 bg-white/90 dark:bg-[#0B1120]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#1E293B] transition-colors">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-          {/* Left: Brand Mark + Primary Pill Navigation Tabs */}
+          {/* Left / Start: Brand Mark + Primary Pill Navigation Tabs */}
           <div className="flex items-center gap-4 lg:gap-6 min-w-0">
             <button
               type="button"
@@ -115,9 +117,12 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
               <div className="w-9 h-9 rounded-xl bg-[#0D9488] flex items-center justify-center text-white shadow-xs group-hover:bg-teal-700 transition-colors shrink-0">
                 <HeartPulse className="w-5 h-5" />
               </div>
-              <span className="font-bold text-base tracking-tight text-[#0F172A] dark:text-[#F1F5F9] whitespace-nowrap">
+              <bdi
+                dir="ltr"
+                className="font-bold text-base tracking-tight text-[#0F172A] dark:text-[#F1F5F9] whitespace-nowrap"
+              >
                 SehatScribe <span className="text-[#0D9488] dark:text-teal-400">PK</span>
-              </span>
+              </bdi>
             </button>
 
             <nav
@@ -133,11 +138,10 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                     type="button"
                     data-compact-btn
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                      active
-                        ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${active
+                      ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+                      }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span>{tab.label}</span>
@@ -147,16 +151,17 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
             </nav>
           </div>
 
-          {/* Right: Patient Switcher, 1-Click Role Toggle, EN / اردو Toggle, Display Popover */}
+          {/* Right / End: Patient Switcher, 1-Click Role Toggle, EN / اردو Toggle, Display Popover */}
           <div className="flex items-center gap-2 shrink-0">
             {/* Compact Patient Switcher Dropdown */}
             <div className="relative hidden sm:flex items-center">
               <Users className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 absolute start-2.5 pointer-events-none" />
               <select
-                aria-label="Active Patient Profile"
+                aria-label={t.header.patientProfile}
                 value={activePatient?.id || activePatientId}
                 onChange={(e) => setActivePatientId(e.target.value)}
                 data-compact-btn
+                dir="ltr"
                 className="appearance-none h-9 ps-8 pe-7 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/30 cursor-pointer max-w-[165px] truncate"
               >
                 {patients.length === 0 ? (
@@ -180,48 +185,45 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
               type="button"
               data-compact-btn
               onClick={() => setRole(isPharmacist ? "caregiver" : "pharmacist")}
-              title="Click to switch between Caregiver and Pharmacist Demo Role"
-              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap ${
-                isPharmacist
-                  ? "bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800"
-                  : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700"
-              }`}
+              title={t.header.clinicalRole}
+              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap ${isPharmacist
+                ? "bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800"
+                : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700"
+                }`}
             >
               {isPharmacist ? (
                 <Stethoscope className="w-3.5 h-3.5 shrink-0" />
               ) : (
                 <HeartHandshake className="w-3.5 h-3.5 shrink-0 text-[#0D9488] dark:text-teal-400" />
               )}
-              <span>{isPharmacist ? "Pharmacist" : "Caregiver"}</span>
+              <span>{isPharmacist ? t.common.pharmacist : t.common.caregiver}</span>
             </button>
 
             {/* Compact EN / اردو Pill Toggle */}
             <div
               role="group"
-              aria-label="Language toggle"
+              aria-label={t.header.readingScript}
               className="inline-flex items-center h-9 p-0.5 rounded-xl bg-slate-100 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B]"
             >
               <button
                 type="button"
                 data-compact-btn
                 onClick={() => setLanguage(language === "urdu" ? "roman_urdu" : "en")}
-                className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all ${
-                  language !== "urdu"
-                    ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
-                }`}
+                className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all ${language !== "urdu"
+                  ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+                  }`}
               >
-                EN
+                <bdi dir="ltr">EN</bdi>
               </button>
               <button
                 type="button"
                 data-compact-btn
                 onClick={() => setLanguage("urdu")}
-                className={`h-8 px-2.5 rounded-lg text-xs font-semibold font-urdu transition-all leading-none flex items-center ${
-                  language === "urdu"
-                    ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
-                }`}
+                className={`h-8 px-2.5 rounded-lg text-xs font-semibold font-urdu transition-all flex items-center ${language === "urdu"
+                  ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+                  }`}
               >
                 اردو
               </button>
@@ -235,43 +237,44 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                 onClick={() => setDisplayOpen((prev) => !prev)}
                 aria-expanded={displayOpen}
                 aria-haspopup="dialog"
-                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all ${
-                  displayOpen || darkMode || highContrast || elderlyMode
-                    ? "bg-teal-50/80 dark:bg-[#111827] text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800/80"
-                    : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-700"
-                }`}
+                aria-label={t.header.display}
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap ${displayOpen || darkMode || highContrast || elderlyMode
+                  ? "bg-teal-50/80 dark:bg-[#111827] text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800/80"
+                  : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-700"
+                  }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Display</span>
+                <span className="hidden sm:inline">{t.header.display}</span>
               </button>
 
               {displayOpen && (
                 <div
                   role="dialog"
-                  aria-label="Display and Accessibility Preferences"
-                  className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] shadow-xl p-4 space-y-4 z-50 animate-fadeIn"
+                  aria-label={t.header.displayTitle}
+                  className="absolute end-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] shadow-xl p-4 space-y-4 z-50 animate-fadeIn text-start"
                 >
                   <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-[#1E293B] pb-2.5">
                     <span className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                      Display &amp; Accessibility
+                      {t.header.displayTitle}
                     </span>
                     <button
                       type="button"
                       data-compact-btn
                       onClick={() => setDisplayOpen(false)}
                       className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                      aria-label="Close display settings"
+                      aria-label={t.common.dismiss}
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
 
                   {/* Mobile Patient & Role controls inside popover on small screens */}
-                  <div className="space-y-2.5 sm:hidden">
+                  <div className="space-y-2 sm:hidden">
                     <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Patient Profile
+                      {t.header.patientProfile}
                     </label>
                     <select
+                      dir="ltr"
                       value={activePatient?.id || activePatientId}
                       onChange={(e) => setActivePatientId(e.target.value)}
                       className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]"
@@ -290,22 +293,26 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
 
                   <div className="space-y-2 md:hidden">
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Clinical Role
+                      {t.header.clinicalRole}
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {(["caregiver", "pharmacist"] as const).map((r) => (
+                      {(
+                        [
+                          { id: "caregiver", label: t.common.caregiver },
+                          { id: "pharmacist", label: t.common.pharmacist }
+                        ] as const
+                      ).map((r) => (
                         <button
-                          key={r}
+                          key={r.id}
                           type="button"
                           data-compact-btn
-                          onClick={() => setRole(r)}
-                          className={`py-1.5 px-2.5 rounded-xl text-xs font-semibold border capitalize transition-colors ${
-                            role === r
-                              ? "bg-[#0D9488] text-white border-[#0D9488]"
-                              : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
-                          }`}
+                          onClick={() => setRole(r.id)}
+                          className={`py-1.5 px-2.5 rounded-xl text-xs font-semibold border transition-colors ${role === r.id
+                            ? "bg-[#0D9488] text-white border-[#0D9488]"
+                            : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                            }`}
                         >
-                          {r}
+                          {r.label}
                         </button>
                       ))}
                     </div>
@@ -322,16 +329,15 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                     >
                       <span className="flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                         {darkMode ? (
-                          <Moon className="w-4 h-4 text-teal-400" />
+                          <Moon className="w-4 h-4 text-teal-400 shrink-0" />
                         ) : (
-                          <Sun className="w-4 h-4 text-amber-500" />
+                          <Sun className="w-4 h-4 text-amber-500 shrink-0" />
                         )}
-                        Dark Mode
+                        <span>{t.header.darkMode}</span>
                       </span>
                       <span
-                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                          darkMode ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
-                        }`}
+                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${darkMode ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+                          }`}
                       >
                         <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
                       </span>
@@ -345,13 +351,12 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                       className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700 transition-colors"
                     >
                       <span className="flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                        <Eye className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
-                        High Contrast
+                        <Eye className="w-4 h-4 text-[#0D9488] dark:text-teal-400 shrink-0" />
+                        <span>{t.header.highContrast}</span>
                       </span>
                       <span
-                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                          highContrast ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
-                        }`}
+                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${highContrast ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+                          }`}
                       >
                         <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
                       </span>
@@ -365,13 +370,12 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                       className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700 transition-colors"
                     >
                       <span className="flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                        <Type className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
-                        Elderly Large Text
+                        <Type className="w-4 h-4 text-[#0D9488] dark:text-teal-400 shrink-0" />
+                        <span>{t.header.elderlyText}</span>
                       </span>
                       <span
-                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                          elderlyMode ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
-                        }`}
+                        className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${elderlyMode ? "bg-[#0D9488] justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+                          }`}
                       >
                         <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
                       </span>
@@ -381,7 +385,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                   {/* Reading Script */}
                   <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Reading Script
+                      {t.header.readingScript}
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
                       {(
@@ -396,11 +400,10 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                           type="button"
                           data-compact-btn
                           onClick={() => setLanguage(langOpt.id)}
-                          className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors ${
-                            language === langOpt.id
-                              ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
-                              : "bg-slate-50 dark:bg-[#0B1120] text-slate-600 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
-                          }`}
+                          className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors ${language === langOpt.id
+                            ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
+                            : "bg-slate-50 dark:bg-[#0B1120] text-slate-600 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                            }`}
                         >
                           {langOpt.label}
                         </button>
@@ -411,7 +414,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                   {/* Secondary Views (History & Architecture) */}
                   <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B]">
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Clinical Records &amp; Architecture
+                      {t.header.recordsAndArch}
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
@@ -421,14 +424,13 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                           setActiveTab("history");
                           setDisplayOpen(false);
                         }}
-                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${
-                          activeTab === "history"
-                            ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
-                            : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
-                        }`}
+                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${activeTab === "history"
+                          ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
+                          : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                          }`}
                       >
-                        <FolderHeart className="w-3.5 h-3.5" />
-                        <span>History</span>
+                        <FolderHeart className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t.header.mobileHistory}</span>
                       </button>
                       <button
                         type="button"
@@ -437,14 +439,13 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                           setActiveTab("impact");
                           setDisplayOpen(false);
                         }}
-                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${
-                          activeTab === "impact"
-                            ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
-                            : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
-                        }`}
+                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${activeTab === "impact"
+                          ? "bg-teal-50 dark:bg-teal-950/70 text-[#0D9488] dark:text-teal-300 border-teal-300 dark:border-teal-700"
+                          : "bg-slate-50 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B]"
+                          }`}
                       >
-                        <BarChart3 className="w-3.5 h-3.5" />
-                        <span>Impact</span>
+                        <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{language === "urdu" ? "کارکردگی" : "Impact"}</span>
                       </button>
                     </div>
                   </div>
@@ -464,8 +465,8 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
           ...primaryTabs,
           {
             id: "history" as AppTab,
-            label: "History",
-            mobileLabel: "History",
+            label: t.header.historyTab,
+            mobileLabel: t.header.mobileHistory,
             icon: FolderHeart
           }
         ].map((item) => {
@@ -477,11 +478,10 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
               type="button"
               data-compact-btn
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors ${
-                isActive
-                  ? "text-[#0D9488] dark:text-teal-400"
-                  : "text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
-              }`}
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors ${isActive
+                ? "text-[#0D9488] dark:text-teal-400"
+                : "text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+                }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span className="truncate max-w-[72px]">{item.mobileLabel}</span>

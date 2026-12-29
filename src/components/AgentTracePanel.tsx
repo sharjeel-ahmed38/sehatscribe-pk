@@ -13,6 +13,8 @@ import {
   AlertTriangle
 } from "lucide-react";
 import { AgentStepTrace, DocumentAnalysisResult, TelemetryInfo } from "@/lib/types";
+import { useAccessibility } from "@/lib/accessibilityContext";
+import { getTranslations } from "@/lib/i18n";
 
 interface AgentTracePanelProps {
   traces: AgentStepTrace[];
@@ -27,6 +29,9 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
   telemetry,
   record
 }) => {
+  const { language } = useAccessibility();
+  const t = getTranslations(language);
+
   const [traceOpen, setTraceOpen] = useState(false);
   const [expandedJsonId, setExpandedJsonId] = useState<string | null>(null);
 
@@ -34,12 +39,12 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
     return null;
   }
 
-  const visionTrace = traces.find((t) => t.id === "step-1-vision");
-  const activeTrace = [...traces].reverse().find((t) => t.status === "running") || traces[traces.length - 1];
+  const visionTrace = traces.find((tr) => tr.id === "step-1-vision");
+  const activeTrace = [...traces].reverse().find((tr) => tr.status === "running") || traces[traces.length - 1];
   const activeModelLabel = telemetry?.modelUsed || visionTrace?.modelUsed || "Gemini Multimodal";
-  const doneCount = traces.filter((t) => t.status === "done").length;
+  const doneCount = traces.filter((tr) => tr.status === "done").length;
   const totalDurationMs =
-    telemetry?.totalDurationMs ?? traces.reduce((acc, t) => acc + (t.durationMs || 0), 0);
+    telemetry?.totalDurationMs ?? traces.reduce((acc, tr) => acc + (tr.durationMs || 0), 0);
 
   return (
     <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs overflow-hidden transition-colors">
@@ -57,35 +62,40 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-bold text-[#0F172A] dark:text-[#F1F5F9] text-sm">
-                Agent Reasoning Trace
+                {t.trace.title}
               </h3>
               <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-slate-100 dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border border-[#E2E8F0] dark:border-[#1E293B]">
-                {doneCount}/6 steps
+                {t.trace.stepsLabel(doneCount, 6)}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              {isAnalyzing && activeTrace
-                ? `${activeTrace.agentName}: ${activeTrace.toolName}()`
-                : `${activeModelLabel} • ${totalDurationMs}ms${
-                    record?.pharmacistReview?.status === "approved" ? " • Verified" : ""
-                  }`}
+              {isAnalyzing && activeTrace ? (
+                <bdi dir="ltr">
+                  {activeTrace.agentName}: {activeTrace.toolName}()
+                </bdi>
+              ) : (
+                <bdi dir="ltr">
+                  {activeModelLabel} • {totalDurationMs}ms
+                  {record?.pharmacistReview?.status === "approved" ? " • Verified" : ""}
+                </bdi>
+              )}
             </p>
           </div>
         </div>
 
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D9488] dark:text-teal-400 shrink-0">
-          <span>{traceOpen ? "Hide" : "Inspect"}</span>
+          <span>{traceOpen ? t.trace.hide : t.trace.inspect}</span>
           {traceOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </span>
       </button>
 
       {/* Live Compact Progress Strip while Analyzing (or Rate-Limit Notice) */}
       {(isAnalyzing || telemetry?.isCachedFallback) && (
-        <div className="px-5 pb-3.5 pt-0 space-y-2 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/60 dark:bg-[#0B1120]/50">
+        <div className="px-5 pb-3.5 pt-0 space-y-2 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC]/60 dark:bg-[#0B1120]/50 text-start">
           {telemetry?.isCachedFallback && (
             <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-900/70">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              <span>{telemetry.fallbackNotice || "Live API Rate-Limited — Cached Sample Output"}</span>
+              <span>{t.trace.cachedNotice}</span>
             </div>
           )}
 
@@ -100,7 +110,9 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
               {activeTrace && (
                 <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-[#0D9488] animate-ping shrink-0" />
-                  <span className="truncate">{activeTrace.details}</span>
+                  <bdi dir="ltr" className="truncate">
+                    {activeTrace.details}
+                  </bdi>
                 </p>
               )}
             </div>
@@ -112,7 +124,10 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
       {traceOpen && (
         <div className="border-t border-[#E2E8F0] dark:border-[#1E293B] p-4 sm:p-5 space-y-4 bg-[#F8FAFC]/40 dark:bg-[#0B1120]/40 animate-fadeIn">
           {telemetry && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+            <div
+              dir="ltr"
+              className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-600 dark:text-slate-300"
+            >
               <span className="inline-flex items-center gap-1.5">
                 <Gauge className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                 <strong>{telemetry.totalDurationMs}ms</strong>
@@ -124,7 +139,7 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
             </div>
           )}
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5" dir="ltr">
             {traces.map((trace, index) => {
               const isJsonOpen = expandedJsonId === trace.id;
               const isDone = trace.status === "done";
@@ -134,7 +149,7 @@ export const AgentTracePanel: React.FC<AgentTracePanelProps> = ({
               return (
                 <div
                   key={`${trace.id}-${index}`}
-                  className={`rounded-xl border transition-colors ${
+                  className={`rounded-xl border transition-colors text-start ${
                     isError
                       ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/70"
                       : isRunning

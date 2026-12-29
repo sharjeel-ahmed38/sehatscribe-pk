@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AccessibilityProvider, useAccessibility } from "@/lib/accessibilityContext";
 import { ToastProvider } from "@/lib/toastContext";
+import { getTranslations } from "@/lib/i18n";
 import { AppTab, Header } from "@/components/Header";
 import { WorkspaceView } from "@/components/WorkspaceView";
 import { ScheduleView } from "@/components/ScheduleView";
@@ -14,7 +15,8 @@ import { ShieldCheck } from "lucide-react";
 
 function SehatScribeShell() {
   const [activeTab, setActiveTab] = useState<AppTab>("workspace");
-  const { role, setRole } = useAccessibility();
+  const { role, setRole, language } = useAccessibility();
+  const t = getTranslations(language);
 
   const handleOpenPharmacistQueue = () => {
     setRole("pharmacist");
@@ -47,11 +49,13 @@ function SehatScribeShell() {
       {/* Calm Clinical Disclaimer & Secondary Navigation Footer */}
       <footer className="bg-white dark:bg-[#111827] border-t border-[#E2E8F0] dark:border-[#1E293B] py-6 mt-auto mb-16 md:mb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 text-start">
             <ShieldCheck className="w-4 h-4 text-[#0D9488] dark:text-teal-400 shrink-0" />
             <span>
-              <strong className="text-[#0F172A] dark:text-[#F1F5F9]">Medical Disclaimer:</strong>{" "}
-              Assistive AI scribe — always confirm prescription changes with a licensed physician or pharmacist.
+              <strong className="text-[#0F172A] dark:text-[#F1F5F9]">
+                {t.header.disclaimerPrefix}
+              </strong>{" "}
+              {t.header.disclaimerText}
             </span>
           </div>
 
@@ -62,7 +66,7 @@ function SehatScribeShell() {
               onClick={() => setActiveTab("history")}
               className="hover:text-[#0D9488] dark:hover:text-teal-400 transition-colors"
             >
-              Records &amp; History
+              {t.header.recordsAndHistoryBtn}
             </button>
             <button
               type="button"
@@ -70,7 +74,7 @@ function SehatScribeShell() {
               onClick={() => setActiveTab("impact")}
               className="hover:text-[#0D9488] dark:hover:text-teal-400 transition-colors"
             >
-              Impact &amp; Architecture
+              {t.header.impactAndArchBtn}
             </button>
           </div>
         </div>

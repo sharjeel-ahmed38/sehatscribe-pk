@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { createSamplePrescriptionCanvas, createSampleLabReportCanvas } from "@/lib/sampleCanvases";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { getTranslations } from "@/lib/i18n";
 
 interface DemoUploadBarProps {
   onImageSelected: (
@@ -73,13 +74,15 @@ async function compressImageIfNeeded(
 }
 
 export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, isAnalyzing }) => {
-  const { activePatient } = useAccessibility();
+  const { activePatient, language } = useAccessibility();
+  const t = getTranslations(language);
+
   const [selectedCase, setSelectedCase] = useState<string | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const patientShortName = activePatient?.name?.split(" (")[0].trim() || "Patient";
+  const patientShortName = activePatient?.name?.split(" (")[0].trim() || t.common.patient;
 
   const loadSample1 = async () => {
     setUploadError(null);
@@ -87,12 +90,7 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
     setSelectedCase("prescription");
     try {
       const base64 = await createSamplePrescriptionCanvas();
-      onImageSelected(
-        base64,
-        "image/png",
-        "Sample 1: Handwritten Prescription (Dr. Kamran — Augmentin, Risek, Brufen)",
-        "sample_1_rx"
-      );
+      onImageSelected(base64, "image/png", t.upload.sample1Title, "sample_1_rx");
     } finally {
       setLoadingSample(false);
     }
@@ -104,12 +102,7 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
     setSelectedCase("lab_report");
     try {
       const base64 = await createSampleLabReportCanvas();
-      onImageSelected(
-        base64,
-        "image/png",
-        "Sample 2: Chughtai Lab Report (HbA1c 8.6% Critical, Hemoglobin 9.6 g/dL Low)",
-        "sample_2_lab"
-      );
+      onImageSelected(base64, "image/png", t.upload.sample2Title, "sample_2_lab");
     } finally {
       setLoadingSample(false);
     }
@@ -136,7 +129,7 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
       onImageSelected(
         dataUrl,
         mimeType,
-        `Uploaded File: ${file.name}${compressed ? " (Auto-compressed)" : ""}`
+        `${file.name}${compressed ? " (Auto-compressed)" : ""}`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to process image file.";
@@ -164,16 +157,16 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
   return (
     <section className="bg-white dark:bg-[#111827] rounded-2xl p-6 sm:p-7 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs transition-colors">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
-        <div>
+        <div className="text-start">
           <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
-            Scan Prescription or Lab Report
+            {t.upload.title}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Upload a document or run a 1-click clinical test cross-checked against {patientShortName}&apos;s profile.
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+            {t.upload.subtitle(patientShortName)}
           </p>
         </div>
-        <span className="inline-flex items-center self-start sm:self-center px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 text-[11px] font-semibold border border-teal-200 dark:border-teal-800/80">
-          Multimodal Safety Check
+        <span className="inline-flex items-center self-start sm:self-center px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 text-[11px] font-semibold border border-teal-200 dark:border-teal-800/80 shrink-0">
+          {t.upload.badge}
         </span>
       </div>
 
@@ -187,7 +180,7 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`lg:col-span-6 rounded-2xl p-5 border-2 border-dashed transition-all flex flex-col justify-between gap-4 ${
+          className={`lg:col-span-6 rounded-2xl p-5 border-2 border-dashed transition-all flex flex-col justify-between gap-4 text-start ${
             isDragging
               ? "border-[#0D9488] bg-teal-50/50 dark:bg-teal-950/30"
               : "border-slate-300 dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1120]/70 hover:border-[#0D9488]/80 dark:hover:border-teal-600"
@@ -199,18 +192,18 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
             </div>
             <div className="min-w-0">
               <h3 className="font-bold text-sm text-[#0F172A] dark:text-[#F1F5F9]">
-                Upload Medical Image
+                {t.upload.dropTitle}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Drag &amp; drop a prescription or lab report photo (PNG, JPEG, WEBP). Large photos resize automatically.
+                {t.upload.dropSubtitle}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#0D9488] hover:bg-teal-700 text-white cursor-pointer transition-colors">
-              <Upload className="w-3.5 h-3.5" />
-              <span>Choose File</span>
+              <Upload className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.upload.chooseFile}</span>
               <input
                 type="file"
                 accept="image/png, image/jpeg, image/webp"
@@ -221,8 +214,8 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
             </label>
 
             <label className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#1E293B] cursor-pointer transition-colors">
-              <Camera className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-              <span>Camera</span>
+              <Camera className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 shrink-0" />
+              <span>{t.upload.camera}</span>
               <input
                 type="file"
                 accept="image/png, image/jpeg, image/webp"
@@ -247,22 +240,22 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
           }`}
         >
           <div className="flex items-start justify-between gap-2 w-full">
-            <div className="p-2 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0D9488] dark:text-teal-400">
+            <div className="p-2 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-[#0D9488] dark:text-teal-400 shrink-0">
               <FileText className="w-4 h-4" />
             </div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/70">
-              <ShieldAlert className="w-3 h-3" />
-              Interaction Test
+              <ShieldAlert className="w-3 h-3 shrink-0" />
+              <span>{t.upload.sample1Tag}</span>
             </span>
           </div>
 
           <div className="w-full">
             <h3 className="font-bold text-[#0F172A] dark:text-[#F1F5F9] text-sm flex items-center justify-between gap-1">
-              <span>Sample 1: Handwritten Rx</span>
-              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#0D9488] dark:group-hover:text-teal-400 transition-colors shrink-0" />
+              <span>{t.upload.sample1Title}</span>
+              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#0D9488] dark:group-hover:text-teal-400 transition-colors shrink-0 rtl:-scale-x-100" />
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-              Dr. Kamran • Augmentin, Risek &amp; Brufen (tests Loprin conflict).
+              {t.upload.sample1Desc}
             </p>
           </div>
         </button>
@@ -279,29 +272,29 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
           }`}
         >
           <div className="flex items-start justify-between gap-2 w-full">
-            <div className="p-2 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-sky-600 dark:text-sky-400">
+            <div className="p-2 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-sky-600 dark:text-sky-400 shrink-0">
               <FlaskConical className="w-4 h-4" />
             </div>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/70">
-              <Activity className="w-3 h-3" />
-              Abnormal HbA1c
+              <Activity className="w-3 h-3 shrink-0" />
+              <span>{t.upload.sample2Tag}</span>
             </span>
           </div>
 
           <div className="w-full">
             <h3 className="font-bold text-[#0F172A] dark:text-[#F1F5F9] text-sm flex items-center justify-between gap-1">
-              <span>Sample 2: Chughtai Lab</span>
-              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#0D9488] dark:group-hover:text-teal-400 transition-colors shrink-0" />
+              <span>{t.upload.sample2Title}</span>
+              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#0D9488] dark:group-hover:text-teal-400 transition-colors shrink-0 rtl:-scale-x-100" />
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-              HbA1c 8.6%, FBS 192 mg/dL &amp; Hemoglobin 9.6 g/dL triage.
+              {t.upload.sample2Desc}
             </p>
           </div>
         </button>
       </div>
 
       {uploadError && (
-        <div className="mt-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/70 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
+        <div className="mt-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-900/70 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2 text-start">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <span>{uploadError}</span>
         </div>

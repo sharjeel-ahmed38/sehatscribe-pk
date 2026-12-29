@@ -29,6 +29,7 @@ import { TTSButton } from "./TTSButton";
 import { CaregiverEmergencyCard } from "./CaregiverEmergencyCard";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
+import { getLocalizedRedFlagLevel, getLocalizedSeverity, getTranslations } from "@/lib/i18n";
 import { validateExtractedDocument } from "@/lib/validation";
 import {
   downloadClinicalReportHtml,
@@ -49,7 +50,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 }) => {
   const { language, activePatientId, activePatient, ttsNotice, clearTtsNotice } = useAccessibility();
   const { showToast } = useToast();
-  const patientShortName = activePatient?.name?.split(" (")[0].trim() || "Patient";
+  const t = getTranslations(language);
+  const patientShortName = activePatient?.name?.split(" (")[0].trim() || t.common.patient;
   const [activeSubTab, setActiveSubTab] = useState<"clinical" | "generics">("clinical");
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
@@ -175,46 +177,47 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
   const verdictConfig = hasHighRisk
     ? {
-        wrapper:
-          "bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/70 border-s-4 border-s-rose-600 text-rose-950 dark:text-rose-100",
-        badge:
-          "bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800",
-        title: "Clinical Safety Verdict: High-Risk Alert Detected",
-        subtitle:
-          interactions.length > 0
-            ? `${interactions.length} interaction/allergy flag(s) detected against ${patientShortName}'s history.`
-            : `${redFlags.length} emergency red-flag warning(s) require immediate clinical attention.`
-      }
+      wrapper:
+        "bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/70 border-s-4 border-s-rose-600 text-rose-950 dark:text-rose-100",
+      badge:
+        "bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800",
+      title: t.results.verdictHighRiskTitle,
+      subtitle:
+        interactions.length > 0
+          ? t.results.verdictHighRiskSub(interactions.length, patientShortName)
+          : t.results.verdictEmergencySub(redFlags.length)
+    }
     : hasCaution
-    ? {
+      ? {
         wrapper:
           "bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-900/70 border-s-4 border-s-amber-500 text-amber-950 dark:text-amber-100",
         badge:
           "bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800",
-        title: "Clinical Safety Verdict: Caution — Review Recommended",
+        title: t.results.verdictCautionTitle,
         subtitle:
           uncertainFields.length > 0
-            ? `${uncertainFields.length} uncertain field(s) (<85% confidence) need verification.`
-            : "Mild clinical caution noted; verify instructions with a pharmacist."
+            ? t.results.verdictCautionUncertainSub(uncertainFields.length)
+            : t.results.verdictCautionMildSub
       }
-    : {
+      : {
         wrapper:
           "bg-emerald-50 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-900/70 border-s-4 border-s-emerald-600 text-emerald-950 dark:text-emerald-100",
         badge:
           "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800",
-        title: isVerificationApproved
-          ? "Clinical Safety Verdict: Pharmacist Verified & Clear"
-          : "Clinical Safety Verdict: Clear — No Conflicts Detected",
-        subtitle: `All ${medicines.length || record.biomarkers?.length || 0} extracted item(s) checked against ${patientShortName}'s profile.`
+        title: isVerificationApproved ? t.results.verdictVerifiedTitle : t.results.verdictClearTitle,
+        subtitle: t.results.verdictClearSub(
+          medicines.length || record.biomarkers?.length || 0,
+          patientShortName
+        )
       };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-start">
       {ttsNotice && (
         <div className="rounded-2xl p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
           <span>{ttsNotice}</span>
           <button type="button" data-compact-btn onClick={clearTtsNotice} className="font-bold underline shrink-0">
-            Dismiss
+            {t.common.dismiss}
           </button>
         </div>
       )}
@@ -225,16 +228,24 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           <div className="space-y-1 min-w-0">
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${verdictConfig.badge}`}>
               {hasHighRisk ? (
-                <ShieldAlert className="w-3.5 h-3.5" />
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
               ) : hasCaution ? (
-                <AlertTriangle className="w-3.5 h-3.5" />
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               ) : (
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span>{isVerificationApproved ? "Verified" : hasHighRisk ? "High Risk" : hasCaution ? "Needs Review" : "Safe"}</span>
+              <span>
+                {isVerificationApproved
+                  ? t.results.verifiedBadge
+                  : hasHighRisk
+                    ? t.results.highRiskBadge
+                    : hasCaution
+                      ? t.results.needsReviewBadge
+                      : t.results.safeBadge}
+              </span>
             </span>
             <h2 className="text-base sm:text-lg font-bold tracking-tight">{verdictConfig.title}</h2>
-            <p className="text-xs opacity-90">{verdictConfig.subtitle}</p>
+            <p className="text-xs opacity-90 leading-relaxed">{verdictConfig.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 no-print shrink-0">
@@ -252,8 +263,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               }}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-teal-700 text-white text-xs font-semibold transition-colors"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Export Clinical Report</span>
+              <Printer className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.common.exportReport}</span>
             </button>
 
             {onSendToPharmacist && (
@@ -262,8 +273,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 onClick={onSendToPharmacist}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-                <span>{isVerificationApproved ? "View in Pharmacist Queue" : "Send to Pharmacist"}</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 shrink-0" />
+                <span>
+                  {isVerificationApproved ? t.results.viewInPharmacistQueue : t.results.sendToPharmacist}
+                </span>
               </button>
             )}
           </div>
@@ -279,61 +292,61 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-bold text-slate-900 dark:text-slate-50 text-base">Extraction Confidence Summary</h3>
+                <h3 className="font-bold text-slate-900 dark:text-slate-50 text-base">
+                  {t.results.confidenceSummaryTitle}
+                </h3>
                 {record.prescriptionVersion && (
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-extrabold bg-slate-900 dark:bg-teal-950 text-white dark:text-teal-200 border border-slate-700 dark:border-teal-800/70">
+                  <bdi
+                    dir="ltr"
+                    className="px-2 py-0.5 rounded-md text-[11px] font-mono font-extrabold bg-slate-900 dark:bg-teal-950 text-white dark:text-teal-200 border border-slate-700 dark:border-teal-800/70"
+                  >
                     {record.prescriptionVersion}
-                  </span>
+                  </bdi>
                 )}
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
-                    isVerificationApproved
-                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
-                      : "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
-                  }`}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${isVerificationApproved
+                    ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
+                    : "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
+                    }`}
                 >
                   {isVerificationApproved ? (
                     <>
-                      <ShieldCheck className="w-3 h-3" /> Verification Completed
+                      <ShieldCheck className="w-3 h-3 shrink-0" /> {t.results.verificationCompleted}
                     </>
                   ) : (
                     <>
-                      <AlertTriangle className="w-3 h-3" /> Verification Pending
+                      <AlertTriangle className="w-3 h-3 shrink-0" /> {t.results.verificationPending}
                     </>
                   )}
                 </span>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
-                    validationSummary.status === "passed"
-                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
-                      : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
-                  }`}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${validationSummary.status === "passed"
+                    ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
+                    : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
+                    }`}
                 >
                   {validationSummary.status === "passed" ? (
                     <>
-                      <Check className="w-3 h-3" /> Validation Passed
+                      <Check className="w-3 h-3 shrink-0" /> {t.results.validationPassed}
                     </>
                   ) : (
                     <>
-                      <AlertTriangle className="w-3 h-3" /> Needs Review ({validationSummary.issueCount}{" "}
-                      {validationSummary.issueCount === 1 ? "issue" : "issues"})
+                      <AlertTriangle className="w-3 h-3 shrink-0" />{" "}
+                      {t.results.validationNeedsReview(validationSummary.issueCount)}
                     </>
                   )}
                 </span>
                 {record.telemetry?.isCachedFallback && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800/70 inline-flex items-center gap-1">
                     <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
-                    <span>
-                      {record.telemetry.fallbackNotice ||
-                        "Live API Rate-Limited — Showing Cached Gemini 2.5 Output"}
-                    </span>
+                    <span>{t.trace.cachedNotice}</span>
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {record.documentType === "prescription"
-                  ? `${verifiedCount} verified medicine field(s) • ${uncertainFields.length} uncertain field(s) needing review`
-                  : `${record.biomarkers?.length || 0} structured lab biomarkers extracted`}
+                  ? `${t.results.verifiedFields(verifiedCount)} • ${t.results.uncertainFields(uncertainFields.length)}`
+                  : `${record.biomarkers?.length || 0}`}
               </p>
             </div>
           </div>
@@ -346,8 +359,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
               title="Download standalone HTML report"
             >
-              <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-              <span>Export .HTML</span>
+              <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 shrink-0" />
+              <bdi dir="ltr">{t.results.exportHtml}</bdi>
             </button>
             <button
               type="button"
@@ -355,8 +368,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
               title="Download plain-text clinical report"
             >
-              <FileText className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-              <span>Export .TXT</span>
+              <FileText className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 shrink-0" />
+              <bdi dir="ltr">{t.results.exportTxt}</bdi>
             </button>
           </div>
         </div>
@@ -365,16 +378,17 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <div className="md:col-span-6 space-y-1.5">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-slate-600 dark:text-slate-400">Overall Extraction Confidence</span>
-              <span className="font-mono text-slate-900 dark:text-slate-50">{overallConfidence}%</span>
+              <span className="text-slate-600 dark:text-slate-400">{t.results.overallConfidence}</span>
+              <bdi dir="ltr" className="font-mono text-slate-900 dark:text-slate-50">
+                {overallConfidence}%
+              </bdi>
             </div>
             <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  overallConfidence >= 85
-                    ? "bg-gradient-to-r from-teal-600 to-emerald-500"
-                    : "bg-gradient-to-r from-amber-500 to-orange-500"
-                }`}
+                className={`h-full rounded-full transition-all duration-500 ${overallConfidence >= 85
+                  ? "bg-gradient-to-r from-teal-600 to-emerald-500"
+                  : "bg-gradient-to-r from-amber-500 to-orange-500"
+                  }`}
                 style={{ width: `${overallConfidence}%` }}
               />
             </div>
@@ -382,16 +396,15 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
           <div className="md:col-span-6 flex flex-wrap items-center gap-2 text-xs">
             <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70 font-bold">
-              Verified Fields: {verifiedCount}
+              {t.results.verifiedFields(verifiedCount)}
             </span>
             <span
-              className={`px-3 py-1.5 rounded-xl border font-bold ${
-                uncertainFields.length > 0
-                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800/70"
-                  : "bg-slate-50 dark:bg-slate-950/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
-              }`}
+              className={`px-3 py-1.5 rounded-xl border font-bold ${uncertainFields.length > 0
+                ? "bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800/70"
+                : "bg-slate-50 dark:bg-slate-950/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+                }`}
             >
-              Uncertain (&lt;85%): {uncertainFields.length}
+              {t.results.uncertainFields(uncertainFields.length)}
             </span>
           </div>
         </div>
@@ -462,15 +475,15 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   {isUrdu
                     ? "طبی انتباہ اور ادویاتی تعامل (Clinical Safety Alert)"
                     : isRoman
-                    ? "Khabardaar: Adwiyat Ka Khatarnaak Rabta / Safety Alert"
-                    : "Clinical Safety & Cross-Prescription Alert"}
+                      ? "Khabardaar: Adwiyat Ka Khatarnaak Rabta / Safety Alert"
+                      : "Clinical Safety & Cross-Prescription Alert"}
                 </h3>
                 <p className="text-xs text-rose-800 dark:text-rose-200/90 font-medium">
                   {isUrdu
                     ? `${patientShortName} کی موجودہ ادویات اور الرجی کے ساتھ جانچ کی گئی ہے۔`
                     : isRoman
-                    ? `${patientShortName} ki pehle se mojood adwiyat aur allergies ke sath cross-check kiya gaya hai.`
-                    : `Cross-checked against ${patientShortName}'s active DB medications & documented allergies.`}
+                      ? `${patientShortName} ki pehle se mojood adwiyat aur allergies ke sath cross-check kiya gaya hai.`
+                      : `Cross-checked against ${patientShortName}'s active DB medications & documented allergies.`}
                 </p>
               </div>
             </div>
@@ -496,26 +509,31 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
-                          inter.severity === "HIGH"
-                            ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
-                            : inter.severity === "MEDIUM"
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${inter.severity === "HIGH"
+                          ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
+                          : inter.severity === "MEDIUM"
                             ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
-                        }`}
+                          }`}
                       >
-                        {inter.severity} RISK
+                        {getLocalizedSeverity(inter.severity, language)}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                         {inter.category === "allergy"
-                          ? "Allergy Conflict"
+                          ? isUrdu
+                            ? "الرجی تعامل"
+                            : "Allergy Conflict"
                           : inter.category === "duplicate_therapy"
-                          ? "Duplicate Therapy"
-                          : "Drug Interaction"}
+                            ? isUrdu
+                              ? "مکرر دوا"
+                              : "Duplicate Therapy"
+                            : isUrdu
+                              ? "ادویاتی تعامل"
+                              : "Drug Interaction"}
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-slate-50 text-sm">
+                      <bdi dir="ltr" className="font-bold text-slate-900 dark:text-slate-50 text-sm">
                         {inter.drugsInvolved.join(" + ")}
-                      </span>
+                      </bdi>
                     </div>
 
                     <button
@@ -523,7 +541,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       onClick={() => setExpandedAlertIdx(isAlertExpanded ? null : i)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors"
                     >
-                      <span>Evidence-Based Reasoning</span>
+                      <span>{t.results.evidenceReasoning}</span>
                       {isAlertExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
                   </div>
@@ -571,8 +589,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 className="bg-white dark:bg-slate-900/95 rounded-2xl p-4 border border-rose-200/90 dark:border-rose-800/60 shadow-xs"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70 uppercase tracking-wider">
-                    {flag.level}
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70">
+                    {getLocalizedRedFlagLevel(flag.level, language)}
                   </span>
                   <h4 className="font-bold text-slate-900 dark:text-slate-50 text-sm">
                     {flag.title[language] || flag.title.en}
@@ -603,8 +621,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 {isUrdu
                   ? "ڈاکٹر کی ہدایت کا آسان خلاصہ"
                   : isRoman
-                  ? "Dawai aur Report Ka Khulaasa"
-                  : "Accessible Patient Summary"}
+                    ? "Dawai aur Report Ka Khulaasa"
+                    : "Accessible Patient Summary"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {record.doctorOrLabInfo.clinicOrLabName || "Clinical Document"} •{" "}
@@ -628,11 +646,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           <button
             onClick={() => setActiveSubTab("clinical")}
             type="button"
-            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 ${
-              activeSubTab === "clinical"
-                ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 ${activeSubTab === "clinical"
+              ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
           >
             {record.documentType === "prescription"
               ? `Extracted Medicines (${medicines.length})`
@@ -643,20 +660,18 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             <button
               onClick={() => setActiveSubTab("generics")}
               type="button"
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 shrink-0 ${
-                activeSubTab === "generics"
-                  ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-              }`}
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 shrink-0 ${activeSubTab === "generics"
+                ? "bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                }`}
             >
               <span>Pakistani Generics</span>
               {record.totalMonthlySavingsPKR ? (
                 <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
-                    activeSubTab === "generics"
-                      ? "bg-white/20 text-white"
-                      : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70"
-                  }`}
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${activeSubTab === "generics"
+                    ? "bg-white/20 text-white"
+                    : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70"
+                    }`}
                 >
                   Save Rs. {record.totalMonthlySavingsPKR}/mo
                 </span>
@@ -683,23 +698,22 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     ref={(el) => {
                       medCardRefs.current[idx] = el;
                     }}
-                    className={`bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-2xs transition-colors flex flex-col justify-between ${
-                      isLowConfidence
-                        ? "border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/70 dark:ring-amber-900/50"
-                        : "border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#0D9488]/60 dark:hover:border-teal-700"
-                    }`}
+                    className={`bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-2xs transition-colors flex flex-col justify-between ${isLowConfidence
+                      ? "border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/70 dark:ring-amber-900/50"
+                      : "border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#0D9488]/60 dark:hover:border-teal-700"
+                      }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight">
+                            <bdi dir="ltr" className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight">
                               {med.name}
-                            </h4>
+                            </bdi>
                             {med.strength && (
-                              <span className="px-2 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 text-xs font-bold border border-teal-200 dark:border-teal-800/70">
+                              <bdi dir="ltr" className="px-2 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/70 text-teal-800 dark:text-teal-200 text-xs font-bold border border-teal-200 dark:border-teal-800/70">
                                 {med.strength}
-                              </span>
+                              </bdi>
                             )}
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
@@ -713,20 +727,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             onClick={() =>
                               isEditing ? setEditingIndex(null) : startEditing(idx, med.name, med.strength)
                             }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                              isLowConfidence
-                                ? "bg-amber-100 dark:bg-amber-950/60 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800/70"
-                                : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
-                            }`}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${isLowConfidence
+                              ? "bg-amber-100 dark:bg-amber-950/60 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800/70"
+                              : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                              }`}
                             title="Human-in-the-Loop: Verify or Edit Medicine"
                           >
                             <Pencil className="w-3 h-3" />
-                            <span>{isEditing ? "Cancel" : "Verify / Edit Medicine"}</span>
+                            <span>{isEditing ? t.common.cancel : t.results.verifyEditMedicine}</span>
                           </button>
                           <TTSButton
                             text={`${med.name} ${med.strength}. ${med.instructions[language] || med.instructions.en}`}
                             size="sm"
-                            label="Listen"
+                            label={t.results.listenLabel}
                           />
                         </div>
                       </div>
@@ -734,11 +747,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       {/* Badges Row: Confidence + PKR Savings */}
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${
-                            isLowConfidence
-                              ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
-                          }`}
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 ${isLowConfidence
+                            ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                            }`}
                         >
                           {isLowConfidence && <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
                           {confidence}% {isLowConfidence ? "Verify Handwriting" : "Confidence"}
@@ -755,11 +767,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       {/* Human-in-the-Loop Verification Inline Editor */}
                       {(isEditing || isLowConfidence) && (
                         <div
-                          className={`mt-3 p-3 rounded-xl border text-xs ${
-                            isLowConfidence
-                              ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100"
-                              : "bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200"
-                          }`}
+                          className={`mt-3 p-3 rounded-xl border text-xs ${isLowConfidence
+                            ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100"
+                            : "bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200"
+                            }`}
                         >
                           {isLowConfidence && !isEditing && (
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -825,8 +836,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 font-bold border border-amber-200 dark:border-amber-800/70">
                           <Coffee className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                           {med.foodTiming === "before_food"
-                            ? "Before Food (Khali Pait)"
-                            : "After Food (Khanay ke Baad)"}
+                            ? t.results.beforeFood
+                            : t.results.afterFood}
                         </span>
 
                         {med.slots.includes("subah") && (
@@ -898,15 +909,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-bold text-slate-900 dark:text-slate-50 text-base">{bio.name}</h4>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
-                              isCrit
-                                ? "bg-rose-600 text-white border-rose-700"
-                                : isHigh
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${isCrit
+                              ? "bg-rose-600 text-white border-rose-700"
+                              : isHigh
                                 ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-800/70"
                                 : isLow
-                                ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-200 border-sky-200 dark:border-sky-800/70"
-                                : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
-                            }`}
+                                  ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-200 border-sky-200 dark:border-sky-800/70"
+                                  : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
+                              }`}
                           >
                             {bio.status}
                           </span>
@@ -924,9 +934,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ms-1">{bio.unit}</span>
                         </div>
                         <TTSButton
-                          text={`${bio.name}: ${bio.value} ${bio.unit}. Status is ${bio.status}. ${
-                            bio.interpretation[language] || bio.interpretation.en
-                          }`}
+                          text={`${bio.name}: ${bio.value} ${bio.unit}. Status is ${bio.status}. ${bio.interpretation[language] || bio.interpretation.en
+                            }`}
                           size="sm"
                           label="Listen"
                         />
@@ -1058,26 +1067,26 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     diff.status === "dosage_decreased" ||
                     diff.status === "frequency_changed" ||
                     diff.status === "changed"
-                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
-                  : diff.status === "continued"
-                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
-                  : "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-200 border-sky-200 dark:border-sky-800/70";
+                    ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/70"
+                    : diff.status === "continued"
+                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70"
+                      : "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-200 border-sky-200 dark:border-sky-800/70";
               const badgeLabel =
                 diff.status === "duplicate_therapy"
                   ? "Duplicate Therapy"
                   : diff.status === "removed"
-                  ? "Removed / Stopped"
-                  : diff.status === "dosage_increased"
-                  ? "Dosage Increased"
-                  : diff.status === "dosage_decreased"
-                  ? "Dosage Decreased"
-                  : diff.status === "frequency_changed"
-                  ? "Frequency Changed"
-                  : diff.status === "changed"
-                  ? "Changed"
-                  : diff.status === "continued"
-                  ? "Continued"
-                  : "Added";
+                    ? "Removed / Stopped"
+                    : diff.status === "dosage_increased"
+                      ? "Dosage Increased"
+                      : diff.status === "dosage_decreased"
+                        ? "Dosage Decreased"
+                        : diff.status === "frequency_changed"
+                          ? "Frequency Changed"
+                          : diff.status === "changed"
+                            ? "Changed"
+                            : diff.status === "continued"
+                              ? "Continued"
+                              : "Added";
 
               return (
                 <div
@@ -1119,8 +1128,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               {isUrdu
                 ? "ڈاکٹر سے پوچھنے کے لیے اہم سوالات"
                 : isRoman
-                ? "Doctor se poochne ke liye zaroori sawalat"
-                : "Smart Questions to Ask Your Doctor"}
+                  ? "Doctor se poochne ke liye zaroori sawalat"
+                  : "Smart Questions to Ask Your Doctor"}
             </h4>
           </div>
           <ul className="space-y-2 text-sm text-slate-800 dark:text-slate-200 font-medium">

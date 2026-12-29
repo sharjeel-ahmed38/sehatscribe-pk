@@ -3,6 +3,7 @@
 import React from "react";
 import { Volume2, Square } from "lucide-react";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { getTranslations } from "@/lib/i18n";
 import { Language } from "@/lib/types";
 
 interface TTSButtonProps {
@@ -21,6 +22,7 @@ export const TTSButton: React.FC<TTSButtonProps> = ({
   size = "md"
 }) => {
   const { speakText, stopSpeaking, isSpeaking, language } = useAccessibility();
+  const t = getTranslations(language);
 
   const handleToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -53,7 +55,7 @@ export const TTSButton: React.FC<TTSButtonProps> = ({
       {isSpeaking ? (
         <>
           <Square className="w-3.5 h-3.5 fill-current" />
-          <span>Stop</span>
+          <span>{t.common.stop}</span>
         </>
       ) : (
         <>

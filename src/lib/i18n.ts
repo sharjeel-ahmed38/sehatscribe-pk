@@ -1,0 +1,677 @@
+import { Language, RedFlagAlert, UserRole } from "./types";
+
+export interface UiTranslations {
+  common: {
+    caregiver: string;
+    pharmacist: string;
+    patient: string;
+    listen: string;
+    stop: string;
+    dismiss: string;
+    cancel: string;
+    add: string;
+    noneRecorded: string;
+    loading: string;
+    exportReport: string;
+  };
+  severity: {
+    highRisk: string;
+    mediumRisk: string;
+    lowRisk: string;
+    emergency: string;
+    warning: string;
+    advisory: string;
+  };
+  header: {
+    workspaceTab: string;
+    scheduleTab: string;
+    queueTab: string;
+    historyTab: string;
+    impactTab: string;
+    mobileWorkspace: string;
+    mobileSchedule: string;
+    mobileQueue: string;
+    mobileHistory: string;
+    display: string;
+    displayTitle: string;
+    patientProfile: string;
+    clinicalRole: string;
+    darkMode: string;
+    highContrast: string;
+    elderlyText: string;
+    readingScript: string;
+    recordsAndArch: string;
+    disclaimerPrefix: string;
+    disclaimerText: string;
+    recordsAndHistoryBtn: string;
+    impactAndArchBtn: string;
+  };
+  caregiverBanner: {
+    badge: string;
+    headingSuffix: string;
+    subtitle: (adherence: number) => string;
+    whatsappShare: string;
+    whatsappCopied: string;
+    downloadReport: string;
+    openSchedule: string;
+    pendingTitle: (count: number) => string;
+    allDosesDone: string;
+    redFlagsTitle: (count: number) => string;
+    noEmergencyAlerts: string;
+    allergiesTitle: string;
+    adherenceSummary: (adherence: number) => string;
+    allergiesLabel: string;
+  };
+  schedule: {
+    badge: string;
+    title: (patientShortName: string) => string;
+    subtitle: (patientShortName: string) => string;
+    whatsappShare: string;
+    whatsappCopied: string;
+    printChart: string;
+    adherenceProgress: (taken: number, total: number) => string;
+    doseSingular: string;
+    dosePlural: string;
+    noMedsSlot: (slotLabel: string) => string;
+    beforeFood: string;
+    afterFood: string;
+    takenBadge: string;
+    pendingBadge: string;
+    slots: {
+      subah: { name: string; time: string };
+      dopehar: { name: string; time: string };
+      shaam: { name: string; time: string };
+      raat: { name: string; time: string };
+    };
+  };
+  upload: {
+    title: string;
+    subtitle: (patientShortName: string) => string;
+    badge: string;
+    dropTitle: string;
+    dropSubtitle: string;
+    chooseFile: string;
+    camera: string;
+    sample1Tag: string;
+    sample1Title: string;
+    sample1Desc: string;
+    sample2Tag: string;
+    sample2Title: string;
+    sample2Desc: string;
+  };
+  workspace: {
+    allergiesBadge: (patientShortName: string) => string;
+    allergyPlaceholder: string;
+    scannedDocBadge: string;
+    analyzing: string;
+    runningChecks: string;
+    analysisInterrupted: string;
+    analysisReady: string;
+    analysisErrorTitle: string;
+    retryAnalysis: string;
+    reviewingTitle: string;
+    reviewingSubtitle: (patientShortName: string) => string;
+    emptyTitle: string;
+    emptyDesc: string;
+    pillAllergyGuard: string;
+    pillVersionDiff: string;
+    pillPharmacistQueue: string;
+  };
+  trace: {
+    title: string;
+    stepsLabel: (done: number, total: number) => string;
+    hide: string;
+    inspect: string;
+    cachedNotice: string;
+  };
+  results: {
+    highRiskBadge: string;
+    needsReviewBadge: string;
+    safeBadge: string;
+    verifiedBadge: string;
+    verdictHighRiskTitle: string;
+    verdictHighRiskSub: (count: number, patientShortName: string) => string;
+    verdictEmergencySub: (count: number) => string;
+    verdictCautionTitle: string;
+    verdictCautionUncertainSub: (count: number) => string;
+    verdictCautionMildSub: string;
+    verdictVerifiedTitle: string;
+    verdictClearTitle: string;
+    verdictClearSub: (count: number, patientShortName: string) => string;
+    sendToPharmacist: string;
+    viewInPharmacistQueue: string;
+    confidenceSummaryTitle: string;
+    overallConfidence: string;
+    verifiedFields: (count: number) => string;
+    uncertainFields: (count: number) => string;
+    validationPassed: string;
+    validationNeedsReview: (count: number) => string;
+    verificationCompleted: string;
+    verificationPending: string;
+    exportHtml: string;
+    exportTxt: string;
+    evidenceReasoning: string;
+    verifyEditMedicine: string;
+    listenLabel: string;
+    beforeFood: string;
+    afterFood: string;
+    instructionsLabel: string;
+  };
+  queue: {
+    title: string;
+    subtitle: string;
+    pendingBadge: (count: number) => string;
+    verifiedBadge: (count: number) => string;
+    roleNoticePrefix: string;
+    roleNoticeSuffix: string;
+    switchToPharmacist: string;
+    emptyQueue: string;
+    pendingStatus: string;
+    verifiedStatus: string;
+    alertsCount: (count: number) => string;
+    approveSignOff: string;
+    signing: string;
+    verifyEdit: string;
+    medicinePlaceholder: string;
+    strengthPlaceholder: string;
+    saveRecheck: string;
+    saving: string;
+    signedOffBy: string;
+    auditLogTitle: string;
+    auditEntries: (count: number) => string;
+    noAuditLogs: string;
+    signOffTag: string;
+    medicineEditTag: string;
+  };
+  chat: {
+    title: string;
+    subtitle: string;
+    toolBadge: string;
+    loadingHistory: string;
+    actionLabel: string;
+    audioReadout: string;
+    listenSuniye: string;
+    thinking: string;
+    quickLabel: string;
+    inputPlaceholder: string;
+    welcomeContent: string;
+  };
+}
+
+const EN_TRANSLATIONS: UiTranslations = {
+  common: {
+    caregiver: "Caregiver",
+    pharmacist: "Pharmacist",
+    patient: "Patient",
+    listen: "Listen",
+    stop: "Stop",
+    dismiss: "Dismiss",
+    cancel: "Cancel",
+    add: "Add",
+    noneRecorded: "None recorded",
+    loading: "Loading...",
+    exportReport: "Export Clinical Report",
+  },
+  severity: {
+    highRisk: "HIGH RISK",
+    mediumRisk: "CAUTION",
+    lowRisk: "LOW",
+    emergency: "EMERGENCY",
+    warning: "WARNING",
+    advisory: "ADVISORY",
+  },
+  header: {
+    workspaceTab: "Workspace",
+    scheduleTab: "Schedule",
+    queueTab: "Pharmacist Queue",
+    historyTab: "Records & History",
+    impactTab: "Impact & Architecture",
+    mobileWorkspace: "Workspace",
+    mobileSchedule: "Schedule",
+    mobileQueue: "Queue",
+    mobileHistory: "History",
+    display: "Display",
+    displayTitle: "Display & Accessibility",
+    patientProfile: "Patient Profile",
+    clinicalRole: "Clinical Role",
+    darkMode: "Dark Mode",
+    highContrast: "High Contrast",
+    elderlyText: "Elderly Large Text",
+    readingScript: "Reading Script",
+    recordsAndArch: "Clinical Records & Architecture",
+    disclaimerPrefix: "Medical Disclaimer:",
+    disclaimerText:
+      "Assistive AI scribe — always confirm prescription changes with a licensed physician or pharmacist.",
+    recordsAndHistoryBtn: "Records & History",
+    impactAndArchBtn: "Impact & Architecture",
+  },
+  caregiverBanner: {
+    badge: "Caregiver Family Command View",
+    headingSuffix: "Adherence & Emergency Monitoring",
+    subtitle: (adherence) =>
+      `Live family adherence (${adherence}%), missed/pending dose alerts & 1-click WhatsApp care plan export.`,
+    whatsappShare: "1-Click WhatsApp Care Plan",
+    whatsappCopied: "Care Plan Copied!",
+    downloadReport: "Download Clinical Report",
+    openSchedule: "Open Pill Schedule",
+    pendingTitle: (count) => `Pending / Missed-Dose Alerts (${count})`,
+    allDosesDone: "All today's doses completed!",
+    redFlagsTitle: (count) => `Emergency Red-Flag Summary (${count})`,
+    noEmergencyAlerts: "No emergency alerts active.",
+    allergiesTitle: "Documented Allergies & Adherence",
+    adherenceSummary: (adherence) => `${adherence}% Adherence`,
+    allergiesLabel: "Allergies:",
+  },
+  schedule: {
+    badge: "Daily Timeline • Pakistan Standard Time",
+    title: (name) => `${name}'s Daily Medication Schedule`,
+    subtitle: (name) =>
+      `Check off each dose after taking it to keep ${name}'s adherence tracker up to date.`,
+    whatsappShare: "WhatsApp Share",
+    whatsappCopied: "Copied for WhatsApp!",
+    printChart: "Print Chart",
+    adherenceProgress: (taken, total) =>
+      `Today's Adherence (${taken} of ${total} doses completed)`,
+    doseSingular: "Dose",
+    dosePlural: "Doses",
+    noMedsSlot: (slot) => `No medicines scheduled for ${slot}.`,
+    beforeFood: "Before Food",
+    afterFood: "After Food",
+    takenBadge: "Taken ✓",
+    pendingBadge: "Pending",
+    slots: {
+      subah: { name: "Morning (Subah)", time: "8:00 AM – 10:00 AM" },
+      dopehar: { name: "Afternoon (Dopehar)", time: "1:00 PM – 2:30 PM" },
+      shaam: { name: "Evening (Shaam)", time: "5:00 PM – 6:30 PM" },
+      raat: { name: "Night (Raat)", time: "8:30 PM – 10:00 PM" },
+    },
+  },
+  upload: {
+    title: "Scan Prescription or Lab Report",
+    subtitle: (name) =>
+      `Upload a document or run a 1-click clinical test cross-checked against ${name}'s profile.`,
+    badge: "Multimodal Safety Check",
+    dropTitle: "Upload Medical Image",
+    dropSubtitle:
+      "Drag & drop a prescription or lab report photo (PNG, JPEG, WEBP). Large photos resize automatically.",
+    chooseFile: "Choose File",
+    camera: "Camera",
+    sample1Tag: "Interaction Test",
+    sample1Title: "Sample 1: Handwritten Rx",
+    sample1Desc: "Dr. Kamran • Augmentin, Risek & Brufen (tests Loprin conflict).",
+    sample2Tag: "Abnormal HbA1c",
+    sample2Title: "Sample 2: Chughtai Lab",
+    sample2Desc: "HbA1c 8.6%, FBS 192 mg/dL & Hemoglobin 9.6 g/dL triage.",
+  },
+  workspace: {
+    allergiesBadge: (name) => `${name}'s Documented Allergies`,
+    allergyPlaceholder: "Add allergy (e.g. NSAID, Sulfa)...",
+    scannedDocBadge: "Scanned Document",
+    analyzing: "Analyzing",
+    runningChecks: "Running safety & generic checks...",
+    analysisInterrupted: "Analysis interrupted",
+    analysisReady: "Clinical analysis ready",
+    analysisErrorTitle: "Clinical Analysis Error",
+    retryAnalysis: "Retry Analysis",
+    reviewingTitle: "Reviewing Prescription Safety...",
+    reviewingSubtitle: (name) =>
+      `Checking handwritten medicines, cross-referencing ${name}'s active medications & allergies, and matching DRAP generics.`,
+    emptyTitle: "Calm, Verified Prescription Intelligence",
+    emptyDesc:
+      "Upload a prescription photo or click Sample 1 / Sample 2 above to check drug interactions, allergy conflicts, and Pakistani generic savings.",
+    pillAllergyGuard: "Allergy & Interaction Guard",
+    pillVersionDiff: "Prescription Version Diff",
+    pillPharmacistQueue: "Pharmacist Verification Queue",
+  },
+  trace: {
+    title: "Agent Reasoning Trace",
+    stepsLabel: (done, total) => `${done}/${total} steps`,
+    hide: "Hide",
+    inspect: "Inspect",
+    cachedNotice: "Live API Rate-Limited — Cached Sample Output",
+  },
+  results: {
+    highRiskBadge: "High Risk",
+    needsReviewBadge: "Needs Review",
+    safeBadge: "Safe",
+    verifiedBadge: "Verified",
+    verdictHighRiskTitle: "Clinical Safety Verdict: High-Risk Alert Detected",
+    verdictHighRiskSub: (count, name) =>
+      `${count} interaction/allergy flag(s) detected against ${name}'s history.`,
+    verdictEmergencySub: (count) =>
+      `${count} emergency red-flag warning(s) require immediate clinical attention.`,
+    verdictCautionTitle: "Clinical Safety Verdict: Caution — Review Recommended",
+    verdictCautionUncertainSub: (count) =>
+      `${count} uncertain field(s) (<85% confidence) need verification.`,
+    verdictCautionMildSub: "Mild clinical caution noted; verify instructions with a pharmacist.",
+    verdictVerifiedTitle: "Clinical Safety Verdict: Pharmacist Verified & Clear",
+    verdictClearTitle: "Clinical Safety Verdict: Clear — No Conflicts Detected",
+    verdictClearSub: (count, name) =>
+      `All ${count} extracted item(s) checked against ${name}'s profile.`,
+    sendToPharmacist: "Send to Pharmacist",
+    viewInPharmacistQueue: "View in Pharmacist Queue",
+    confidenceSummaryTitle: "Extraction Confidence Summary",
+    overallConfidence: "Overall Extraction Confidence",
+    verifiedFields: (count) => `Verified Fields: ${count}`,
+    uncertainFields: (count) => `Uncertain (<85%): ${count}`,
+    validationPassed: "Validation Passed",
+    validationNeedsReview: (count) => `Needs Review (${count})`,
+    verificationCompleted: "Verification Completed",
+    verificationPending: "Verification Pending",
+    exportHtml: "Export .HTML",
+    exportTxt: "Export .TXT",
+    evidenceReasoning: "Evidence-Based Reasoning",
+    verifyEditMedicine: "Verify / Edit Medicine",
+    listenLabel: "Listen",
+    beforeFood: "Before Food (Khali Pait)",
+    afterFood: "After Food (Khanay ke Baad)",
+    instructionsLabel: "Instructions",
+  },
+  queue: {
+    title: "Pharmacist Clinical Review Inbox",
+    subtitle:
+      "Inspect low-confidence handwriting (<85%) and safety flags before final sign-off.",
+    pendingBadge: (count) => `Pending Review: ${count}`,
+    verifiedBadge: (count) => `Verified: ${count}`,
+    roleNoticePrefix: "Viewing in",
+    roleNoticeSuffix:
+      "mode. Switch to the Pharmacist demo role to edit medicines or sign off records.",
+    switchToPharmacist: "Switch to Pharmacist Role",
+    emptyQueue:
+      "No scanned prescriptions in the review inbox yet. Analyze a prescription in Workspace to queue it for pharmacist sign-off.",
+    pendingStatus: "Pending Review",
+    verifiedStatus: "Verified",
+    alertsCount: (count) => `${count} Alert(s)`,
+    approveSignOff: "Approve & Sign Off",
+    signing: "Signing...",
+    verifyEdit: "Verify / Edit",
+    medicinePlaceholder: "Medicine Name",
+    strengthPlaceholder: "Strength",
+    saveRecheck: "Save & Re-Check",
+    saving: "Saving...",
+    signedOffBy: "Signed off by",
+    auditLogTitle: "Persistent Clinical Audit Log",
+    auditEntries: (count) => `${count} entries`,
+    noAuditLogs: "No pharmacist edits or sign-offs logged yet.",
+    signOffTag: "Sign-Off",
+    medicineEditTag: "Medicine Edit",
+  },
+  chat: {
+    title: "Follow-Up Clinical Assistant",
+    subtitle: "Ask clinical questions or run Voice-to-Action schedule commands",
+    toolBadge: "Tool-Enabled",
+    loadingHistory: "Loading saved conversation history...",
+    actionLabel: "Action:",
+    audioReadout: "Audio Readout",
+    listenSuniye: "Listen / Suniye",
+    thinking: "Checking patient record & clinical agent...",
+    quickLabel: "Quick:",
+    inputPlaceholder: "Ask question or command (e.g. Mark night dose taken)...",
+    welcomeContent:
+      "Hello! I am your Voice-to-Action clinical agent. Ask questions or run voice commands like 'Mark night dose taken' or 'Find cheap generic alternatives'.",
+  },
+};
+
+const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
+  ...EN_TRANSLATIONS,
+  schedule: {
+    ...EN_TRANSLATIONS.schedule,
+    title: (name) => `${name} Ka Rozana Dawai Schedule`,
+    subtitle: (name) =>
+      `Har dawai lene ke baad checkbox dabayein taa ke ${name} ka live adherence record update rahe.`,
+    slots: {
+      subah: { name: "Subah (Morning)", time: "8:00 AM – 10:00 AM" },
+      dopehar: { name: "Dopehar (Afternoon)", time: "1:00 PM – 2:30 PM" },
+      shaam: { name: "Shaam (Evening)", time: "5:00 PM – 6:30 PM" },
+      raat: { name: "Raat (Night)", time: "8:30 PM – 10:00 PM" },
+    },
+  },
+  chat: {
+    ...EN_TRANSLATIONS.chat,
+    title: "Voice-to-Action & Follow-Up Agent",
+    inputPlaceholder: "Sawal likhein ya command dein (e.g. Raat ki dawai taken mark kar do)...",
+    welcomeContent:
+      "Assalam-o-Alaikum! Main SehatScribe Voice-to-Action & follow-up agent hoon. Sawal poochiye ya command dein (maslan: 'Raat ki dawai taken mark kar do' ya 'Sasta alternative batao').",
+  },
+};
+
+const URDU_TRANSLATIONS: UiTranslations = {
+  common: {
+    caregiver: "نگہداشت کنندہ",
+    pharmacist: "فارماسسٹ",
+    patient: "مریض",
+    listen: "سنیں",
+    stop: "بند کریں",
+    dismiss: "بند کریں",
+    cancel: "منسوخ کریں",
+    add: "شامل کریں",
+    noneRecorded: "کوئی درج نہیں",
+    loading: "لوڈ ہو رہا ہے...",
+    exportReport: "کلینیکل رپورٹ محفوظ کریں",
+  },
+  severity: {
+    highRisk: "شدید خطرہ",
+    mediumRisk: "احتیاط",
+    lowRisk: "کم خطرہ",
+    emergency: "ہنگامی",
+    warning: "انتباہ",
+    advisory: "ہدایت",
+  },
+  header: {
+    workspaceTab: "ورک اسپیس",
+    scheduleTab: "روزانہ شیڈول",
+    queueTab: "فارماسسٹ جائزہ",
+    historyTab: "طبی ریکارڈ",
+    impactTab: "کارکردگی اور آرکیٹیکچر",
+    mobileWorkspace: "ورک اسپیس",
+    mobileSchedule: "شیڈول",
+    mobileQueue: "جائزہ",
+    mobileHistory: "ریکارڈ",
+    display: "ڈسپلے",
+    displayTitle: "ڈسپلے اور رسائی",
+    patientProfile: "مریض کا پروفائل",
+    clinicalRole: "طبی کردار",
+    darkMode: "ڈارک موڈ",
+    highContrast: "ہائی کنٹراسٹ",
+    elderlyText: "بزرگوں کے لیے بڑا فونٹ",
+    readingScript: "زبان کا انتخاب",
+    recordsAndArch: "طبی ریکارڈ اور آرکیٹیکچر",
+    disclaimerPrefix: "طبی انتباہ:",
+    disclaimerText:
+      "یہ اے آئی معاون نظام ہے — دوا میں کسی بھی تبدیلی سے پہلے مستند ڈاکٹر یا فارماسسٹ سے تصدیق ضرور کریں۔",
+    recordsAndHistoryBtn: "ریکارڈز اور تاریخ",
+    impactAndArchBtn: "کارکردگی اور آرکیٹیکچر",
+  },
+  caregiverBanner: {
+    badge: "خاندانی نگہداشت کمانڈ ویو",
+    headingSuffix: "ادویات کی پابندی اور ہنگامی نگرانی",
+    subtitle: (adherence) =>
+      `خاندانی نگرانی: ${adherence}% پابندی، باقی خوراکوں کے انتباہات اور ایک کلک واٹس ایپ کیئر پلان۔`,
+    whatsappShare: "واٹس ایپ کیئر پلان کاپی کریں",
+    whatsappCopied: "کیئر پلان کاپی ہو گیا!",
+    downloadReport: "کلینیکل رپورٹ ڈاؤن لوڈ کریں",
+    openSchedule: "دواؤں کا شیڈول کھولیں",
+    pendingTitle: (count) => `باقی / رہ جانے والی خوراکیں (${count})`,
+    allDosesDone: "آج کی تمام خوراکیں مکمل ہو چکی ہیں!",
+    redFlagsTitle: (count) => `ہنگامی خطرے کے انتباہات (${count})`,
+    noEmergencyAlerts: "اس وقت کوئی ہنگامی انتباہ موجود نہیں۔",
+    allergiesTitle: "درج شدہ الرجی اور پابندی",
+    adherenceSummary: (adherence) => `${adherence}% پابندی`,
+    allergiesLabel: "الرجی:",
+  },
+  schedule: {
+    badge: "روزانہ ٹائم لائن • پاکستان معیاری وقت",
+    title: (name) => `${name} کا روزانہ ادویاتی شیڈول`,
+    subtitle: (name) =>
+      `ہر خوراک لینے کے بعد نشان لگائیں تاکہ ${name} کا روزانہ ریکارڈ اپ ڈیٹ رہے۔`,
+    whatsappShare: "واٹس ایپ شیئر",
+    whatsappCopied: "واٹس ایپ کے لیے کاپی ہو گیا!",
+    printChart: "چارٹ پرنٹ کریں",
+    adherenceProgress: (taken, total) =>
+      `آج کی پابندی (${total} میں سے ${taken} خوراکیں مکمل)`,
+    doseSingular: "خوراک",
+    dosePlural: "خوراکیں",
+    noMedsSlot: (slot) => `${slot} کے وقت کوئی دوا مقرر نہیں ہے۔`,
+    beforeFood: "خالی پیٹ",
+    afterFood: "کھانے کے بعد",
+    takenBadge: "لے لی گئی ✓",
+    pendingBadge: "باقی ہے",
+    slots: {
+      subah: { name: "صبح (ناشتہ)", time: "8:00 AM – 10:00 AM" },
+      dopehar: { name: "دوپہر (کھانا)", time: "1:00 PM – 2:30 PM" },
+      shaam: { name: "شام (عصر)", time: "5:00 PM – 6:30 PM" },
+      raat: { name: "رات (سونے سے قبل)", time: "8:30 PM – 10:00 PM" },
+    },
+  },
+  upload: {
+    title: "نسخہ یا لیب رپورٹ اسکین کریں",
+    subtitle: (name) =>
+      `تصویر اپ لوڈ کریں یا ${name} کے ریکارڈ کے ساتھ ایک کلک کلینیکل ٹیسٹ چلائیں۔`,
+    badge: "ملٹی موڈل حفاظتی جانچ",
+    dropTitle: "طبی تصویر اپ لوڈ کریں",
+    dropSubtitle:
+      "نسخے یا لیب رپورٹ کی تصویر یہاں ڈالیں (PNG, JPEG, WEBP)۔ بڑی تصاویر خودکار چھوٹی ہو جائیں گی۔",
+    chooseFile: "فائل منتخب کریں",
+    camera: "کیمرہ",
+    sample1Tag: "تعامل ٹیسٹ",
+    sample1Title: "نمونہ 1: ہاتھ سے لکھا نسخہ",
+    sample1Desc: "ڈاکٹر کامران • آگمینٹن، رائزک اور بروفین (لوپرین تعامل کی جانچ)۔",
+    sample2Tag: "غیر معمولی HbA1c",
+    sample2Title: "نمونہ 2: چغتائی لیب رپورٹ",
+    sample2Desc: "HbA1c 8.6%، شوگر 192 mg/dL اور ہیموگلوبن 9.6 g/dL کا تجزیہ۔",
+  },
+  workspace: {
+    allergiesBadge: (name) => `${name} کی درج شدہ الرجی`,
+    allergyPlaceholder: "نئی الرجی شامل کریں (مثلاً NSAID، Sulfa)...",
+    scannedDocBadge: "اسکین شدہ دستاویز",
+    analyzing: "تجزیہ جاری ہے",
+    runningChecks: "حفاظتی جانچ اور متبادل ادویات تلاش کی جا رہی ہیں...",
+    analysisInterrupted: "تجزیہ منقطع ہو گیا",
+    analysisReady: "طبی تجزیہ تیار ہے",
+    analysisErrorTitle: "طبی تجزیے میں خرابی",
+    retryAnalysis: "دوبارہ کوشش کریں",
+    reviewingTitle: "نسخے کی حفاظتی جانچ جاری ہے...",
+    reviewingSubtitle: (name) =>
+      `ہاتھ سے لکھی ادویات کی شناخت، ${name} کی موجودہ ادویات و الرجی سے موازنہ اور مقامی متبادل کی تلاش جاری ہے۔`,
+    emptyTitle: "مستند اور آسان طبی نسخہ فہمی",
+    emptyDesc:
+      "اوپر موجود نمونہ 1 یا نمونہ 2 پر کلک کریں یا نسخے کی تصویر اپ لوڈ کریں تاکہ ادویاتی تعامل، الرجی اور پاکستانی متبادل ادویات کی جانچ ہو سکے۔",
+    pillAllergyGuard: "الرجی اور تعامل سے تحفظ",
+    pillVersionDiff: "نسخے کی تبدیلیوں کا موازنہ",
+    pillPharmacistQueue: "فارماسسٹ تصدیقی قطار",
+  },
+  trace: {
+    title: "ایجنٹ تجزیاتی مراحل",
+    stepsLabel: (done, total) => `${done}/${total} مراحل`,
+    hide: "چھپائیں",
+    inspect: "مراحل دیکھیں",
+    cachedNotice: "لائیو اے پی آئی کی حد مکمل — محفوظ شدہ نمونہ نتیجہ دکھایا جا رہا ہے",
+  },
+  results: {
+    highRiskBadge: "شدید خطرہ",
+    needsReviewBadge: "جائزہ درکار",
+    safeBadge: "محفوظ",
+    verifiedBadge: "تصدیق شدہ",
+    verdictHighRiskTitle: "طبی حفاظتی فیصلہ: شدید ادویاتی خطرہ یا الرجی تعامل",
+    verdictHighRiskSub: (count, name) =>
+      `${name} کے طبی ریکارڈ کے ساتھ ${count} ادویاتی یا الرجی انتباہات پائے گئے ہیں۔`,
+    verdictEmergencySub: (count) =>
+      `${count} ہنگامی علامات کے لیے فوری ڈاکٹر سے رجوع ضروری ہے۔`,
+    verdictCautionTitle: "طبی حفاظتی فیصلہ: احتیاط — نظرِ ثانی ضروری ہے",
+    verdictCautionUncertainSub: (count) =>
+      `تحریر میں ${count} غیر یقینی اندراجات (<85% اعتماد) کی تصدیق درکار ہے۔`,
+    verdictCautionMildSub: "معمولی احتیاط درکار ہے؛ استعمال سے قبل فارماسسٹ سے تصدیق کریں۔",
+    verdictVerifiedTitle: "طبی حفاظتی فیصلہ: فارماسسٹ سے تصدیق شدہ اور محفوظ",
+    verdictClearTitle: "طبی حفاظتی فیصلہ: محفوظ — کوئی تعامل نہیں ملا",
+    verdictClearSub: (count, name) =>
+      `تمام ${count} نکات ${name} کے طبی ریکارڈ کے مطابق چیک کر لیے گئے ہیں۔`,
+    sendToPharmacist: "فارماسسٹ کو بھیجیں",
+    viewInPharmacistQueue: "فارماسسٹ قطار دیکھیں",
+    confidenceSummaryTitle: "تحریری شناخت کا اعتماد",
+    overallConfidence: "مجموعی تحریری اعتماد",
+    verifiedFields: (count) => `تصدیق شدہ اندراجات: ${count}`,
+    uncertainFields: (count) => `غیر یقینی (<85%): ${count}`,
+    validationPassed: "تصدیق مکمل",
+    validationNeedsReview: (count) => `جائزہ درکار (${count})`,
+    verificationCompleted: "تصدیق مکمل",
+    verificationPending: "تصدیق زیر التوا",
+    exportHtml: ".HTML محفوظ کریں",
+    exportTxt: ".TXT محفوظ کریں",
+    evidenceReasoning: "طبی ثبوت اور وجہ",
+    verifyEditMedicine: "دوا کی تصحیح / تصدیق",
+    listenLabel: "سنیں",
+    beforeFood: "خالی پیٹ",
+    afterFood: "کھانے کے بعد",
+    instructionsLabel: "ہدایات",
+  },
+  queue: {
+    title: "فارماسسٹ کلینیکل جائزہ ان باکس",
+    subtitle:
+      "حتمی منظوری سے قبل کم اعتماد والی تحریر (<85%) اور حفاظتی انتباہات کا جائزہ لیں۔",
+    pendingBadge: (count) => `جائزہ زیر التوا: ${count}`,
+    verifiedBadge: (count) => `تصدیق شدہ: ${count}`,
+    roleNoticePrefix: "آپ اس وقت",
+    roleNoticeSuffix:
+      "موڈ میں ہیں۔ ادویات میں ترمیم یا منظوری کے لیے فارماسسٹ کردار منتخب کریں۔",
+    switchToPharmacist: "فارماسسٹ کردار منتخب کریں",
+    emptyQueue:
+      "جائزے کے لیے کوئی نسخہ موجود نہیں ہے۔ ورک اسپیس میں نسخہ اسکین کریں۔",
+    pendingStatus: "جائزہ زیر التوا",
+    verifiedStatus: "تصدیق شدہ",
+    alertsCount: (count) => `${count} انتباہ`,
+    approveSignOff: "منظور اور دستخط کریں",
+    signing: "منظوری جاری ہے...",
+    verifyEdit: "تصحیح / تصدیق",
+    medicinePlaceholder: "دوا کا نام",
+    strengthPlaceholder: "مقدار (mg)",
+    saveRecheck: "محفوظ کریں اور دوبارہ جانچیں",
+    saving: "محفوظ ہو رہا ہے...",
+    signedOffBy: "منظور شدہ از",
+    auditLogTitle: "مستقل کلینیکل آڈٹ لاگ",
+    auditEntries: (count) => `${count} اندراجات`,
+    noAuditLogs: "ابھی تک کوئی ترمیم یا منظوری ریکارڈ نہیں ہوئی۔",
+    signOffTag: "حتمی منظوری",
+    medicineEditTag: "دوا کی تصحیح",
+  },
+  chat: {
+    title: "طبی معاون اور وائس ایکشن ایجنٹ",
+    subtitle: "طبی سوالات پوچھیں یا آواز سے شیڈول کمانڈ چلائیں",
+    toolBadge: "ٹول فعال",
+    loadingHistory: "محفوظ گفتگو لوڈ ہو رہی ہے...",
+    actionLabel: "کارروائی:",
+    audioReadout: "آواز میں سنیں",
+    listenSuniye: "سنیں",
+    thinking: "مریض کا ریکارڈ اور کلینیکل ایجنٹ چیک کیا جا رہا ہے...",
+    quickLabel: "فوری سوالات:",
+    inputPlaceholder: "سوال یا وائس کمانڈ لکھیں (مثلاً: رات کی دوا لے لی)...",
+    welcomeContent:
+      "السلام علیکم! میں صحت سکرائب کا کونسلنگ اور ایکشن ایجنٹ ہوں۔ آپ سوال پوچھ سکتے ہیں یا آواز سے کمانڈ دے سکتے ہیں (مثلاً: رات کی دوا لے لی ہے)۔",
+  },
+};
+
+export function getTranslations(language: Language): UiTranslations {
+  if (language === "urdu") return URDU_TRANSLATIONS;
+  if (language === "roman_urdu") return ROMAN_URDU_TRANSLATIONS;
+  return EN_TRANSLATIONS;
+}
+
+export function getLocalizedRole(role: UserRole, language: Language): string {
+  const t = getTranslations(language);
+  if (role === "pharmacist") return t.common.pharmacist;
+  if (role === "caregiver") return t.common.caregiver;
+  return t.common.patient;
+}
+
+export function getLocalizedRedFlagLevel(level: RedFlagAlert["level"], language: Language): string {
+  const t = getTranslations(language);
+  if (level === "EMERGENCY") return t.severity.emergency;
+  if (level === "WARNING") return t.severity.warning;
+  return t.severity.advisory;
+}
+
+export function getLocalizedSeverity(severity: "HIGH" | "MEDIUM" | "LOW", language: Language): string {
+  const t = getTranslations(language);
+  if (severity === "HIGH") return t.severity.highRisk;
+  if (severity === "MEDIUM") return t.severity.mediumRisk;
+  return t.severity.lowRisk;
+}

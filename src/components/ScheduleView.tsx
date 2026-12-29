@@ -14,17 +14,20 @@ import { MedicationScheduleItem } from "@/lib/types";
 import { TTSButton } from "./TTSButton";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
+import { getTranslations } from "@/lib/i18n";
 
 export const ScheduleView: React.FC = () => {
   const { language, activePatientId, activePatient } = useAccessibility();
   const { showToast } = useToast();
+  const t = getTranslations(language);
+
   const [scheduleItems, setScheduleItems] = useState<MedicationScheduleItem[]>([]);
   const [loadedPatientId, setLoadedPatientId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const isLoading = loadedPatientId !== activePatientId;
-  const patientDisplayName = activePatient?.name || "Patient";
+  const patientDisplayName = activePatient?.name || t.common.patient;
   const patientShortName = patientDisplayName.split(" (")[0].trim() || patientDisplayName;
 
   useEffect(() => {
@@ -98,33 +101,29 @@ export const ScheduleView: React.FC = () => {
 
   const slotLabels = {
     subah: {
-      name: "Morning (Subah)",
-      urdu: "صبح (ناشتہ)",
-      time: "8:00 AM – 10:00 AM",
+      name: t.schedule.slots.subah.name,
+      time: t.schedule.slots.subah.time,
       icon: Sun,
       accent:
         "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/70"
     },
     dopehar: {
-      name: "Afternoon (Dopehar)",
-      urdu: "دوپہر (کھانا)",
-      time: "1:00 PM – 2:30 PM",
+      name: t.schedule.slots.dopehar.name,
+      time: t.schedule.slots.dopehar.time,
       icon: Sun,
       accent:
         "bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-900/70"
     },
     shaam: {
-      name: "Evening (Shaam)",
-      urdu: "شام (عصر)",
-      time: "5:00 PM – 6:30 PM",
+      name: t.schedule.slots.shaam.name,
+      time: t.schedule.slots.shaam.time,
       icon: Sunset,
       accent:
         "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-900/70"
     },
     raat: {
-      name: "Night (Raat)",
-      urdu: "رات (سونے سے قبل)",
-      time: "8:30 PM – 10:00 PM",
+      name: t.schedule.slots.raat.name,
+      time: t.schedule.slots.raat.time,
       icon: Moon,
       accent:
         "bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-indigo-300 border-[#E2E8F0] dark:border-slate-700"
@@ -191,8 +190,8 @@ export const ScheduleView: React.FC = () => {
       setCopied(true);
       showToast({
         variant: "success",
-        title: "Copied for WhatsApp!",
-        message: `${patientShortName}'s daily medication schedule is ready to paste.`
+        title: t.schedule.whatsappCopied,
+        message: `${patientShortName}`
       });
       setTimeout(() => setCopied(false), 2500);
     } else {
@@ -212,7 +211,7 @@ export const ScheduleView: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="space-y-6 animate-pulse" aria-label="Loading daily pill schedule">
+      <div className="space-y-6 animate-pulse" aria-label={t.common.loading}>
         <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-[#E2E8F0] dark:border-[#1E293B] space-y-4">
           <div className="h-6 w-64 max-w-full rounded-lg bg-slate-200 dark:bg-slate-800" />
           <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-slate-800/80" />
@@ -237,19 +236,15 @@ export const ScheduleView: React.FC = () => {
       {/* Calm Header + Visual Adherence Progress Bar + WhatsApp Share */}
       <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span className="text-[11px] font-semibold text-[#0D9488] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-800/80">
-              Daily Timeline • Pakistan Standard Time
+          <div className="text-start">
+            <span className="inline-block text-[11px] font-semibold text-[#0D9488] dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-800/80">
+              {t.schedule.badge}
             </span>
             <h2 className="text-xl font-bold text-[#0F172A] dark:text-[#F1F5F9] mt-2 tracking-tight">
-              {language === "urdu"
-                ? `${patientShortName} کا روزانہ ادویاتی شیڈول`
-                : language === "roman_urdu"
-                ? `${patientShortName} Ka Rozana Dawai Schedule`
-                : `${patientShortName}'s Daily Medication Schedule`}
+              {t.schedule.title(patientShortName)}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Check off each dose after taking it to keep {patientShortName}&apos;s adherence tracker up to date.
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              {t.schedule.subtitle(patientShortName)}
             </p>
           </div>
 
@@ -259,8 +254,8 @@ export const ScheduleView: React.FC = () => {
               type="button"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0D9488] hover:bg-teal-700 text-white font-semibold text-xs transition-colors"
             >
-              <Share2 className="w-4 h-4" />
-              <span>{copied ? "Copied for WhatsApp!" : "WhatsApp Share"}</span>
+              <Share2 className="w-4 h-4 shrink-0" />
+              <span>{copied ? t.schedule.whatsappCopied : t.schedule.whatsappShare}</span>
             </button>
 
             <button
@@ -268,19 +263,21 @@ export const ScheduleView: React.FC = () => {
               type="button"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] font-semibold text-xs border border-[#E2E8F0] dark:border-[#1E293B] transition-colors"
             >
-              <Printer className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-              <span>Print Chart</span>
+              <Printer className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              <span>{t.schedule.printChart}</span>
             </button>
           </div>
         </div>
 
         {/* Visual Adherence Progress Bar */}
         <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold gap-2">
             <span className="text-slate-600 dark:text-slate-300">
-              Today&apos;s Adherence ({takenCount} of {total} doses completed)
+              {t.schedule.adherenceProgress(takenCount, total)}
             </span>
-            <span className="font-mono font-bold text-[#0D9488] dark:text-teal-400">{adherence}%</span>
+            <bdi dir="ltr" className="font-mono font-bold text-[#0D9488] dark:text-teal-400 shrink-0">
+              {adherence}%
+            </bdi>
           </div>
           <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <div
@@ -308,23 +305,23 @@ export const ScheduleView: React.FC = () => {
                   <div className={`p-2.5 rounded-xl border shrink-0 ${cfg.accent}`}>
                     <SlotIcon className="w-4 h-4" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 text-start">
                     <h3 className="font-bold text-sm sm:text-base text-[#0F172A] dark:text-[#F1F5F9]">
-                      {language === "urdu" ? cfg.urdu : cfg.name}
+                      {cfg.name}
                     </h3>
-                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                    <bdi dir="ltr" className="text-xs font-mono text-slate-500 dark:text-slate-400 block">
                       {cfg.time}
-                    </span>
+                    </bdi>
                   </div>
                 </div>
                 <span className="text-xs px-2.5 py-1 rounded-full font-semibold bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-700 dark:text-slate-300 border border-[#E2E8F0] dark:border-[#1E293B] shrink-0">
-                  {items.length} {items.length === 1 ? "Dose" : "Doses"}
+                  {items.length} {items.length === 1 ? t.schedule.doseSingular : t.schedule.dosePlural}
                 </span>
               </div>
 
               {items.length === 0 ? (
-                <p className="text-xs text-slate-400 dark:text-slate-500 py-3">
-                  No medicines scheduled for {cfg.name}.
+                <p className="text-xs text-slate-400 dark:text-slate-500 py-3 text-start">
+                  {t.schedule.noMedsSlot(cfg.name)}
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -337,13 +334,13 @@ export const ScheduleView: React.FC = () => {
                           : "bg-[#F8FAFC] dark:bg-[#0B1120] border-[#E2E8F0] dark:border-[#1E293B]"
                       }`}
                     >
-                      <div className="flex items-start gap-3.5 min-w-0">
+                      <div className="flex items-start gap-3.5 min-w-0 text-start">
                         {/* Large Accessible Checkbox Control */}
                         <button
                           type="button"
                           role="checkbox"
                           aria-checked={item.taken}
-                          aria-label={`Mark ${item.medicineName} as ${item.taken ? "not taken" : "taken"}`}
+                          aria-label={`${item.medicineName} ${item.taken ? t.schedule.takenBadge : t.schedule.pendingBadge}`}
                           disabled={togglingId === item.id}
                           onClick={() => toggleTaken(item.id)}
                           className={`mt-0.5 w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 disabled:opacity-50 ${
@@ -357,19 +354,27 @@ export const ScheduleView: React.FC = () => {
 
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span
+                            <bdi
+                              dir="ltr"
                               className={`font-bold text-sm sm:text-base text-[#0F172A] dark:text-[#F1F5F9] ${
                                 item.taken ? "line-through opacity-70" : ""
                               }`}
                             >
                               {item.medicineName}
-                            </span>
-                            <span className="text-[11px] px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border border-[#E2E8F0] dark:border-[#1E293B]">
+                            </bdi>
+                            <bdi
+                              dir="ltr"
+                              className="text-[11px] px-2 py-0.5 rounded-md font-semibold bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border border-[#E2E8F0] dark:border-[#1E293B]"
+                            >
                               {item.dosage}
-                            </span>
+                            </bdi>
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                              <Coffee className="w-3 h-3" />
-                              {item.timing === "before_food" ? "Before Food" : "After Food"}
+                              <Coffee className="w-3 h-3 shrink-0" />
+                              <span>
+                                {item.timing === "before_food"
+                                  ? t.schedule.beforeFood
+                                  : t.schedule.afterFood}
+                              </span>
                             </span>
                           </div>
 
@@ -391,12 +396,14 @@ export const ScheduleView: React.FC = () => {
                               : "bg-white dark:bg-[#111827] text-slate-500 dark:text-slate-400 border-[#E2E8F0] dark:border-[#1E293B]"
                           }`}
                         >
-                          {item.taken ? "Taken ✓" : "Pending"}
+                          {item.taken ? t.schedule.takenBadge : t.schedule.pendingBadge}
                         </span>
                         <TTSButton
-                          text={`${item.medicineName}. ${item.instructionsRoman}`}
+                          text={`${item.medicineName}. ${
+                            language === "urdu" ? item.instructionsUrdu : item.instructionsRoman
+                          }`}
                           size="sm"
-                          label="Listen"
+                          label={t.common.listen}
                         />
                       </div>
                     </div>

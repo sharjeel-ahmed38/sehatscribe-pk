@@ -6,6 +6,7 @@ import { ChatMessage, Language } from "@/lib/types";
 import { TTSButton } from "./TTSButton";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
+import { getTranslations } from "@/lib/i18n";
 
 interface FollowUpChatProps {
   patientId: string;
@@ -13,15 +14,11 @@ interface FollowUpChatProps {
 }
 
 function getWelcomeMessage(lang: Language, timestamp = ""): ChatMessage {
+  const t = getTranslations(lang);
   return {
     id: "welcome-1",
     role: "assistant",
-    content:
-      lang === "urdu"
-        ? "السلام علیکم! میں صحت سکرائب کا کونسلنگ اور ایکشن ایجنٹ ہوں۔ آپ سوال پوچھ سکتے ہیں یا آواز سے کمانڈ دے سکتے ہیں (مثلاً: رات کی دوا لے لی ہے)۔"
-        : lang === "roman_urdu"
-        ? "Assalam-o-Alaikum! Main SehatScribe Voice-to-Action & follow-up agent hoon. Sawal poochiye ya command dein (maslan: 'Raat ki dawai taken mark kar do' ya 'Sasta alternative batao')."
-        : "Hello! I am your Voice-to-Action clinical agent. Ask questions or run voice commands like 'Mark night dose taken' or 'Find cheap generic alternatives'.",
+    content: t.chat.welcomeContent,
     language: lang,
     timestamp
   };
@@ -30,6 +27,8 @@ function getWelcomeMessage(lang: Language, timestamp = ""): ChatMessage {
 export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentContext }) => {
   const { language } = useAccessibility();
   const { showToast } = useToast();
+  const t = getTranslations(language);
+
   const [historyMessages, setHistoryMessages] = useState<ChatMessage[]>([]);
   const [hydratedPatientId, setHydratedPatientId] = useState<string | null>(null);
   const [welcomeTimestamp, setWelcomeTimestamp] = useState<string>(() => new Date().toISOString());
@@ -65,7 +64,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
           setChatNotice(msg);
           showToast({
             variant: "warning",
-            title: "Chat History Load Warning",
+            title: "Chat History Notice",
             message: msg
           });
         }
@@ -220,25 +219,21 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
     <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs overflow-hidden flex flex-col min-h-[420px] h-[65vh] max-h-[680px]">
       {/* Calm Chat Header */}
       <div className="px-5 py-4 bg-[#F8FAFC] dark:bg-[#0B1120]/70 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 text-start">
           <div className="p-2 rounded-xl bg-[#0D9488] text-white shrink-0">
             <MessageSquare className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <h3 className="font-bold text-[#0F172A] dark:text-[#F1F5F9] text-sm leading-tight truncate">
-              {language === "urdu"
-                ? "طبی معاون اور وائس ایکشن ایجنٹ"
-                : language === "roman_urdu"
-                ? "Voice-to-Action & Follow-Up Agent"
-                : "Follow-Up Clinical Assistant"}
+              {t.chat.title}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              Ask clinical questions or run Voice-to-Action schedule commands
+              {t.chat.subtitle}
             </p>
           </div>
         </div>
         <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 font-semibold border border-teal-200 dark:border-teal-800/80 shrink-0">
-          Tool-Enabled
+          {t.chat.toolBadge}
         </span>
       </div>
 
@@ -249,7 +244,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
       >
         {isHydrating && (
           <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500 animate-pulse">
-            <span>Loading saved conversation history...</span>
+            <span>{t.chat.loadingHistory}</span>
           </div>
         )}
         {messages.map((m) => {
@@ -270,7 +265,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
               </div>
 
               <div
-                className={`max-w-[85%] rounded-2xl p-4 text-sm leading-relaxed ${
+                className={`max-w-[85%] rounded-2xl p-4 text-sm leading-relaxed text-start ${
                   isUser
                     ? "bg-[#0D9488] text-white rounded-be-xs"
                     : "bg-white dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#1E293B] rounded-bs-xs shadow-2xs"
@@ -279,27 +274,29 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
                 {m.isCachedFallback && (
                   <div className="mb-2 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 text-amber-800 dark:text-amber-200 text-[11px] font-semibold inline-flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {m.fallbackNotice || "Live API Rate-Limited — Cached Sample Output"}
-                    </span>
+                    <span>{t.trace.cachedNotice}</span>
                   </div>
                 )}
 
                 {m.actionExecuted && (
-                  <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 text-emerald-800 dark:text-emerald-200 text-xs font-mono flex items-center gap-1.5">
+                  <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 text-emerald-800 dark:text-emerald-200 text-xs font-mono flex flex-wrap items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      <strong>Action:</strong> {m.actionExecuted.toolName}() — {m.actionExecuted.summary}
+                      <strong>{t.chat.actionLabel}</strong>{" "}
+                      <bdi dir="ltr">{m.actionExecuted.toolName}()</bdi> —{" "}
+                      <bdi dir="ltr">{m.actionExecuted.summary}</bdi>
                     </span>
                   </div>
                 )}
 
-                <p className="font-medium break-words">{m.content}</p>
+                <p className="font-medium break-words leading-relaxed">{m.content}</p>
 
                 {!isUser && (
                   <div className="mt-2.5 pt-2 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500">Audio Readout</span>
-                    <TTSButton text={m.content} size="sm" label="Listen / Suniye" />
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                      {t.chat.audioReadout}
+                    </span>
+                    <TTSButton text={m.content} size="sm" label={t.chat.listenSuniye} />
                   </div>
                 )}
               </div>
@@ -310,7 +307,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
         {loading && (
           <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs font-medium py-1">
             <span className="w-2 h-2 rounded-full bg-[#0D9488] animate-ping" />
-            <span>Checking patient record &amp; clinical agent...</span>
+            <span>{t.chat.thinking}</span>
           </div>
         )}
       </div>
@@ -328,7 +325,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
             onClick={() => setChatNotice(null)}
             className="font-semibold underline shrink-0"
           >
-            Dismiss
+            {t.common.dismiss}
           </button>
         </div>
       )}
@@ -337,7 +334,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
       <div className="shrink-0 bg-white dark:bg-[#111827] border-t border-[#E2E8F0] dark:border-[#1E293B]">
         <div className="px-4 py-2.5 flex items-center gap-2 overflow-x-auto text-xs border-b border-[#E2E8F0]/70 dark:border-[#1E293B]">
           <span className="text-slate-400 dark:text-slate-500 font-semibold shrink-0 flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" /> Quick:
+            <Sparkles className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" /> {t.chat.quickLabel}
           </span>
           {quickQuestions.map((q, idx) => (
             <button
@@ -367,7 +364,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
                 ? "bg-rose-600 text-white ring-4 ring-rose-500/25 animate-pulse"
                 : "bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-[#E2E8F0] dark:border-[#1E293B]"
             }`}
-            title="Speak voice command or question"
+            title={t.chat.inputPlaceholder}
             aria-label="Microphone"
           >
             {isRecording ? (
@@ -381,13 +378,7 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder={
-              language === "urdu"
-                ? "سوال یا وائس کمانڈ لکھیں (مثلاً: رات کی دوا لے لی)..."
-                : language === "roman_urdu"
-                ? "Sawal likhein ya command dein (e.g. Raat ki dawai taken mark kar do)..."
-                : "Ask question or command (e.g. Mark night dose taken)..."
-            }
+            placeholder={t.chat.inputPlaceholder}
             className="flex-1 min-w-0 px-4 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/25 text-sm transition-colors"
           />
 
