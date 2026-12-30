@@ -179,6 +179,15 @@ const DEFAULT_PATIENT_SALMA: PatientProfile = {
   gender: "female",
   allergies: ["Sulfa Drugs", "Penicillin sensitivity (mild)"],
   chronicConditions: ["Type 2 Diabetes Mellitus", "Hypertension", "Mild Osteoarthritis"],
+  pregnancyStatus: "none",
+  isPregnant: false,
+  renalImpairment: false,
+  hepaticImpairment: false,
+  emergencyContact: {
+    name: "Bilal Ahmed",
+    phone: "+92-300-5550142",
+    relationship: "Son (Primary Caregiver)",
+  },
   activeMedications: [
     {
       id: "med-glucophage-500",
@@ -204,6 +213,83 @@ const DEFAULT_PATIENT_SALMA: PatientProfile = {
     },
   ],
   createdAt: "2026-01-15T10:00:00.000Z",
+};
+
+const DEFAULT_PATIENT_AYESHA: PatientProfile = {
+  id: "patient-ayesha-pregnant",
+  name: "Ayesha Tariq",
+  relationship: "Daughter-in-law",
+  age: 28,
+  gender: "female",
+  allergies: ["NSAID sensitivity (stomach ulcer risk)"],
+  chronicConditions: ["Pregnancy (2nd Trimester - 22 Weeks)", "Iron Deficiency Anemia", "Vitamin D Deficiency"],
+  pregnancyStatus: "pregnant",
+  isPregnant: true,
+  renalImpairment: false,
+  hepaticImpairment: false,
+  emergencyContact: {
+    name: "Tariq Mahmood",
+    phone: "+92-321-5550198",
+    relationship: "Husband",
+  },
+  activeMedications: [
+    {
+      id: "med-fefol-vit",
+      name: "Fefol Vit (Iron + Folic Acid)",
+      dosage: "150mg/0.5mg",
+      frequency: "Once daily (OD)",
+      timing: "after_food",
+      slots: ["dopehar"],
+      prescribedBy: "Dr. Sadia Mirza (OB-GYN)",
+      prescribedDate: "2026-02-05",
+      notes: "Take after lunch with citrus/water; avoid taking with tea or calcium.",
+    },
+    {
+      id: "med-calcee-d",
+      name: "Calcee-D (Calcium + Vitamin D)",
+      dosage: "500mg/400IU",
+      frequency: "Once daily (OD)",
+      timing: "after_food",
+      slots: ["raat"],
+      prescribedBy: "Dr. Sadia Mirza (OB-GYN)",
+      prescribedDate: "2026-02-05",
+      notes: "Pregnancy bone & fetal development supplementation.",
+    },
+  ],
+  createdAt: "2026-01-20T09:00:00.000Z",
+};
+
+const DEFAULT_PATIENT_HAMZA: PatientProfile = {
+  id: "patient-hamza-peds",
+  name: "Hamza Ali",
+  relationship: "Grandson (Pediatric)",
+  age: 9,
+  gender: "male",
+  allergies: ["Aspirin / Salicylate sensitivity"],
+  chronicConditions: ["Mild Intermittent Childhood Asthma", "Acute Tonsillitis"],
+  pregnancyStatus: "not_applicable",
+  isPregnant: false,
+  renalImpairment: false,
+  hepaticImpairment: false,
+  emergencyContact: {
+    name: "Mrs. Saima Ali",
+    phone: "+92-333-5550284",
+    relationship: "Mother",
+  },
+  activeMedications: [
+    {
+      id: "med-ventolin-prn",
+      name: "Ventolin Inhaler (Salbutamol)",
+      dosage: "100mcg (2 puffs PRN)",
+      frequency: "As needed for wheeze",
+      timing: "anytime",
+      slots: ["subah"],
+      prescribedBy: "Dr. Noman Qureshi (Pediatrician)",
+      prescribedDate: "2026-02-14",
+      notes: "Pediatric rescue inhaler with spacer. Avoid Aspirin/Disprin under age 16.",
+    },
+  ],
+  createdAt: "2026-02-14T11:30:00.000Z",
 };
 
 const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
@@ -597,10 +683,417 @@ function getSeedScheduleItems(): MedicationScheduleItem[] {
   ];
 }
 
+const EXTRA_SEEDED_PATIENTS: PatientProfile[] = [
+  DEFAULT_PATIENT_SALMA,
+  DEFAULT_PATIENT_AYESHA,
+  DEFAULT_PATIENT_HAMZA,
+];
+
+const EXTRA_SEEDED_LABS: DocumentAnalysisResult[] = [
+  {
+    id: "rec-lab-ammi-jan",
+    patientId: "patient-ammi-salma",
+    documentType: "lab_report",
+    doctorOrLabInfo: {
+      clinicOrLabName: "Chughtai Lab - Clifton Karachi",
+      doctorName: "Referred by Dr. Tariq",
+      specialty: "Clinical Pathology",
+      date: "2026-01-10",
+      city: "Karachi",
+    },
+    biomarkers: [
+      {
+        name: "Fasting Blood Sugar (FBS)",
+        panel: "FBS_RBS",
+        value: 136,
+        unit: "mg/dL",
+        referenceRange: "70 – 100 mg/dL",
+        normalMin: 70,
+        normalMax: 100,
+        status: "High",
+        confidence: 96,
+        confidenceLevel: "high",
+        requiresPharmacistReview: false,
+        interpretation: {
+          en: "Baseline elevated fasting blood glucose prior to Glucophage dose optimization.",
+          roman_urdu: "Ibtidayi fasting sugar 136 mg/dL thi jo normal had se thori zyada hai.",
+          urdu: "ابتدائی فاسٹنگ بلڈ شوگر 136 تھی جو نارمل حد سے کچھ زیادہ ہے۔",
+        },
+      },
+      {
+        name: "HbA1c (Glycated Hemoglobin)",
+        panel: "HbA1c",
+        value: 7.4,
+        unit: "%",
+        referenceRange: "4.0 – 5.7 %",
+        normalMin: 4.0,
+        normalMax: 5.7,
+        status: "High",
+        confidence: 97,
+        confidenceLevel: "high",
+        requiresPharmacistReview: false,
+        interpretation: {
+          en: "Baseline 3-month HbA1c of 7.4%; glycemic target for diabetes is typically <7.0%.",
+          roman_urdu: "January mein HbA1c 7.4% thi; mazeed control behtar karne ki zaroorat thi.",
+          urdu: "جنوری کی رپورٹ میں اوسط شوگر 7.4 فیصد تھی۔",
+        },
+      },
+      {
+        name: "Serum Creatinine",
+        panel: "RFT",
+        value: 0.88,
+        unit: "mg/dL",
+        referenceRange: "0.6 – 1.2 mg/dL",
+        normalMin: 0.6,
+        normalMax: 1.2,
+        status: "Normal",
+        confidence: 97,
+        confidenceLevel: "high",
+        requiresPharmacistReview: false,
+        interpretation: {
+          en: "Healthy baseline kidney filtration marker.",
+          roman_urdu: "Gurdon ka test (Creatinine 0.88) bilkul normal tha.",
+          urdu: "گردوں کا بنیادی ٹیسٹ بالکل نارمل تھا۔",
+        },
+      },
+    ],
+    doctorQuestions: {
+      en: ["Continue quarterly HbA1c and kidney RFT monitoring?"],
+      roman_urdu: ["Kya har 3 mahinay baad HbA1c aur gurdon ka test dobara karwayen?"],
+      urdu: ["کیا ہر تین ماہ بعد شوگر اور گردوں کا ٹیسٹ کروایا جائے؟"],
+    },
+    summary: {
+      en: "January baseline lab panel showing mild glycemic elevation (HbA1c 7.4%, FBS 136 mg/dL) and normal renal creatinine.",
+      roman_urdu: "January report: Sugar thori barhi hui (HbA1c 7.4%) aur gurday normal hain.",
+      urdu: "جنوری کی لیب رپورٹ میں شوگر قدرے زیادہ (7.4%) جبکہ گردے بالکل نارمل تھے۔",
+    },
+    rawAnalysisTimestamp: "2026-01-10T09:15:00.000Z",
+    pharmacistReview: {
+      status: "approved",
+      reviewedAt: "2026-01-10T10:00:00.000Z",
+      reviewedBy: "Dr. Ayesha Khan, PharmD",
+    },
+  },
+  {
+    id: "rec-lab-ammi-mar",
+    patientId: "patient-ammi-salma",
+    documentType: "lab_report",
+    doctorOrLabInfo: {
+      clinicOrLabName: "Aga Khan University Hospital Lab (AKU)",
+      doctorName: "Referred by Dr. Tariq",
+      specialty: "Endocrinology & Pathology",
+      date: "2026-03-01",
+      city: "Karachi",
+    },
+    biomarkers: [
+      {
+        name: "Fasting Blood Sugar (FBS)",
+        panel: "FBS_RBS",
+        value: 172,
+        unit: "mg/dL",
+        referenceRange: "70 – 99 mg/dL (AKU Ref)",
+        normalMin: 70,
+        normalMax: 99,
+        status: "High",
+        confidence: 97,
+        confidenceLevel: "high",
+        requiresPharmacistReview: true,
+        interpretation: {
+          en: "Rising fasting glucose (172 mg/dL vs 148 in Feb) indicates dietary/dose review is needed.",
+          roman_urdu: "Fasting sugar barh kar 172 mg/dL ho gayi hai. Doctor se mashwara zaroori hai.",
+          urdu: "فاسٹنگ شوگر بڑھ کر 172 ہو گئی ہے؛ معالج سے خوراک اور دوا کا جائزہ لیں۔",
+        },
+      },
+      {
+        name: "HbA1c (Glycated Hemoglobin)",
+        panel: "HbA1c",
+        value: 8.4,
+        unit: "%",
+        referenceRange: "4.2 – 5.6 % (AKU NGSP)",
+        normalMin: 4.2,
+        normalMax: 5.6,
+        status: "Critical",
+        confidence: 97,
+        confidenceLevel: "high",
+        requiresPharmacistReview: true,
+        interpretation: {
+          en: "Upward HbA1c trend (7.4% -> 7.9% -> 8.4%) warrants diabetologist follow-up.",
+          roman_urdu: "HbA1c musalsal barh kar 8.4% tak pohanch gayi hai.",
+          urdu: "تین ماہ کی اوسط شوگر مسلسل اضافے کے ساتھ 8.4 فیصد تک پہنچ گئی ہے۔",
+        },
+      },
+      {
+        name: "Serum Creatinine",
+        panel: "RFT",
+        value: 1.0,
+        unit: "mg/dL",
+        referenceRange: "0.55 – 1.15 mg/dL",
+        normalMin: 0.55,
+        normalMax: 1.15,
+        status: "Normal",
+        confidence: 96,
+        confidenceLevel: "high",
+        requiresPharmacistReview: false,
+        interpretation: {
+          en: "Serum Creatinine remains within AKU lab's normal adult female reference interval.",
+          roman_urdu: "Creatinine 1.0 mg/dL abhi bhi normal had ke andar hai.",
+          urdu: "کریٹینین 1.0 ہے جو لیبارٹری کی نارمل حد کے اندر ہے۔",
+        },
+      },
+      {
+        name: "25-OH Vitamin D",
+        panel: "Vitamin_D",
+        value: 18,
+        unit: "ng/mL",
+        referenceRange: "30 – 100 ng/mL (Sufficient)",
+        normalMin: 30,
+        normalMax: 100,
+        status: "Low",
+        confidence: 95,
+        confidenceLevel: "high",
+        requiresPharmacistReview: true,
+        interpretation: {
+          en: "Vitamin D insufficiency (18 ng/mL), common in older Pakistani adults; discuss replacement.",
+          roman_urdu: "Vitamin D kam (18 ng/mL) hai; joron ke dard aur haddiyon ke liye doctor se poochein.",
+          urdu: "وٹامن ڈی کی کمی (18 ng/mL) پائی گئی ہے؛ ڈاکٹر سے سپلیمنٹ کا مشورہ کریں۔",
+        },
+      },
+    ],
+    doctorQuestions: {
+      en: [
+        "Given the upward HbA1c trend (7.4% -> 8.4%), should diabetes therapy be adjusted?",
+        "Should Vitamin D3 weekly/monthly supplementation be added?",
+      ],
+      roman_urdu: [
+        "HbA1c 7.4% se barh kar 8.4% ho gayi hai — kya dawai tabdeel karni hogi?",
+        "Kya Vitamin D ke drops ya capsules shuru kiye jayen?",
+      ],
+      urdu: [
+        "شوگر 7.4% سے بڑھ کر 8.4% ہونے پر کیا علاج میں تبدیلی درکار ہے؟",
+        "کیا وٹامن ڈی کے سپلیمنٹس شروع کیے جائیں؟",
+      ],
+    },
+    summary: {
+      en: "March AKU follow-up shows upward HbA1c (8.4%) and FBS (172 mg/dL) with Vitamin D deficiency (18 ng/mL) and preserved Creatinine (1.0 mg/dL).",
+      roman_urdu: "March report mein sugar (HbA1c 8.4%, FBS 172) aur Vitamin D ki kami (18) zahir hui hai; gurday normal hain.",
+      urdu: "مارچ کی اے کے یو رپورٹ میں شوگر (8.4%) اور وٹامن ڈی کی کمی (18) ظاہر ہوئی جبکہ گردوں کا ٹیسٹ نارمل ہے۔",
+    },
+    rawAnalysisTimestamp: "2026-03-01T11:00:00.000Z",
+    pharmacistReview: {
+      status: "approved",
+      reviewedAt: "2026-03-01T12:15:00.000Z",
+      reviewedBy: "Dr. Ayesha Khan, PharmD",
+    },
+  },
+  {
+    id: "rec-lab-ayesha-feb",
+    patientId: "patient-ayesha-pregnant",
+    documentType: "lab_report",
+    doctorOrLabInfo: {
+      clinicOrLabName: "Islamabad Diagnostic Centre (IDC)",
+      doctorName: "Dr. Sadia Mirza",
+      specialty: "OB-GYN Antenatal Care",
+      date: "2026-01-25",
+      city: "Islamabad",
+    },
+    biomarkers: [
+      {
+        name: "Hemoglobin (Hb)",
+        panel: "CBC",
+        value: 10.2,
+        unit: "g/dL",
+        referenceRange: "11.5 – 15.5 g/dL (Adult Female)",
+        normalMin: 11.5,
+        normalMax: 15.5,
+        status: "Low",
+        confidence: 95,
+        confidenceLevel: "high",
+        requiresPharmacistReview: true,
+        interpretation: {
+          en: "Mild first/second trimester anemia (10.2 g/dL); prenatal iron started.",
+          roman_urdu: "Hamal mein khoon ki halka kami (10.2 g/dL); iron capsule shuru karwaye gaye.",
+          urdu: "حمل کے دوران خون کی ہلکی کمی (10.2 g/dL)؛ آئرن کیپسول تجویز کیے گئے۔",
+        },
+      },
+    ],
+    doctorQuestions: {
+      en: ["Take Fefol Vit separated from dairy/calcium by 2 hours?"],
+      roman_urdu: ["Kya iron aur calcium ki goli mein 2 ghantay ka waqfa rakhna behtar hai?"],
+      urdu: ["کیا آئرن اور کیلشیم کی گولی میں دو گھنٹے کا وقفہ رکھا جائے؟"],
+    },
+    summary: {
+      en: "January antenatal CBC showing mild iron-deficiency anemia (Hb 10.2 g/dL).",
+      roman_urdu: "January CBC mein hemoglobin 10.2 g/dL tha.",
+      urdu: "جنوری کی سی بی سی رپورٹ میں ہیموگلوبن 10.2 تھا۔",
+    },
+    rawAnalysisTimestamp: "2026-01-25T10:00:00.000Z",
+    pharmacistReview: {
+      status: "approved",
+      reviewedAt: "2026-01-25T10:45:00.000Z",
+      reviewedBy: "Dr. Ayesha Khan, PharmD",
+    },
+  },
+  {
+    id: "rec-lab-ayesha-mar",
+    patientId: "patient-ayesha-pregnant",
+    documentType: "lab_report",
+    doctorOrLabInfo: {
+      clinicOrLabName: "Islamabad Diagnostic Centre (IDC)",
+      doctorName: "Dr. Sadia Mirza",
+      specialty: "OB-GYN Antenatal Care",
+      date: "2026-02-22",
+      city: "Islamabad",
+    },
+    biomarkers: [
+      {
+        name: "Hemoglobin (Hb)",
+        panel: "CBC",
+        value: 9.4,
+        unit: "g/dL",
+        referenceRange: "11.5 – 15.5 g/dL (Pregnancy 2nd Tri >=10.5)",
+        normalMin: 11.5,
+        normalMax: 15.5,
+        status: "Low",
+        confidence: 96,
+        confidenceLevel: "high",
+        requiresPharmacistReview: true,
+        interpretation: {
+          en: "Declining antenatal hemoglobin (10.2 -> 9.4 g/dL); OB-GYN follow-up advised for iron absorption or IV iron review.",
+          roman_urdu: "Hemoglobin 10.2 se kam ho kar 9.4 g/dL ho gaya hai; apni lady doctor ko dikhayein.",
+          urdu: "ہیموگلوبن 10.2 سے کم ہو کر 9.4 ہو گیا ہے؛ اپنی معالج سے فوری مشورہ کریں۔",
+        },
+      },
+      {
+        name: "25-OH Vitamin D",
+        panel: "Vitamin_D",
+        value: 19,
+        unit: "ng/mL",
+        referenceRange: "30 – 100 ng/mL",
+        normalMin: 30,
+        normalMax: 100,
+        status: "Low",
+        confidence: 95,
+        confidenceLevel: "high",
+        requiresPharmacistReview: true,
+        interpretation: {
+          en: "Low Vitamin D (19 ng/mL) during 2nd trimester pregnancy.",
+          roman_urdu: "Hamal ke doran Vitamin D ki kami (19 ng/mL) maujood hai.",
+          urdu: "دورانِ حمل وٹامن ڈی کی کمی (19 ng/mL) پائی گئی ہے۔",
+        },
+      },
+      {
+        name: "TSH (Thyroid Stimulating Hormone)",
+        panel: "Thyroid",
+        value: 2.1,
+        unit: "mIU/L",
+        referenceRange: "0.2 – 3.0 mIU/L (2nd Trimester)",
+        normalMin: 0.2,
+        normalMax: 3.0,
+        status: "Normal",
+        confidence: 96,
+        confidenceLevel: "high",
+        requiresPharmacistReview: false,
+        interpretation: {
+          en: "Normal trimester-specific maternal thyroid function.",
+          roman_urdu: "Thyroid test (TSH 2.1) hamal ke mutabiq bilkul normal hai.",
+          urdu: "تھائی رائیڈ ٹیسٹ (TSH) حمل کے مطابق بالکل نارمل ہے۔",
+        },
+      },
+    ],
+    doctorQuestions: {
+      en: ["Does Hemoglobin drop from 10.2 to 9.4 g/dL require parenteral/higher-dose iron?"],
+      roman_urdu: ["Kya Hb 9.4 par taqat ka injection ya iron ki dose barhani hogi?"],
+      urdu: ["کیا ہیموگلوبن 9.4 ہونے پر آئرن کی مقدار بڑھانے یا ڈرپ کی ضرورت ہے؟"],
+    },
+    summary: {
+      en: "February antenatal labs: TSH normal (2.1 mIU/L), Hemoglobin lowered to 9.4 g/dL, Vitamin D insufficient (19 ng/mL).",
+      roman_urdu: "February report mein khoon aur Vitamin D ki kami wazeh hai; thyroid normal hai.",
+      urdu: "فروری کی لیب رپورٹ میں خون اور وٹامن ڈی کی کمی ظاہر ہوئی ہے جبکہ تھائی رائیڈ نارمل ہے۔",
+    },
+    rawAnalysisTimestamp: "2026-02-22T10:30:00.000Z",
+    pharmacistReview: {
+      status: "approved",
+      reviewedAt: "2026-02-22T11:10:00.000Z",
+      reviewedBy: "Dr. Ayesha Khan, PharmD",
+    },
+  },
+  {
+    id: "rec-lab-hamza-1",
+    patientId: "patient-hamza-peds",
+    documentType: "lab_report",
+    doctorOrLabInfo: {
+      clinicOrLabName: "Shaukat Khanum Lab Collection Centre",
+      doctorName: "Dr. Noman Qureshi",
+      specialty: "Pediatrics",
+      date: "2026-02-14",
+      city: "Lahore",
+    },
+    biomarkers: [
+      {
+        name: "WBC Count (Total Leukocyte)",
+        panel: "CBC",
+        value: 14.8,
+        unit: "x10^9/L",
+        referenceRange: "4.5 – 11.0 x10^9/L (Pediatric)",
+        normalMin: 4.5,
+        normalMax: 11.0,
+        status: "High",
+        confidence: 96,
+        confidenceLevel: "high",
+        requiresPharmacistReview: true,
+        interpretation: {
+          en: "Elevated white blood cell count consistent with acute bacterial/tonsillar infection.",
+          roman_urdu: "White blood cells (WBC 14.8) barhay hue hain jo gale ke infection ko zahir karte hain.",
+          urdu: "سفید خلیات (WBC) کی تعداد 14.8 ہے جو شدید گلے کے انفیکشن کی علامت ہے۔",
+        },
+      },
+      {
+        name: "Hemoglobin (Hb)",
+        panel: "CBC",
+        value: 12.1,
+        unit: "g/dL",
+        referenceRange: "11.5 – 15.0 g/dL (Child 6–12y)",
+        normalMin: 11.5,
+        normalMax: 15.0,
+        status: "Normal",
+        confidence: 97,
+        confidenceLevel: "high",
+        requiresPharmacistReview: false,
+        interpretation: {
+          en: "Normal pediatric hemoglobin level.",
+          roman_urdu: "Bachay ka khoon (Hb 12.1) normal hai.",
+          urdu: "بچے کا ہیموگلوبن نارمل ہے۔",
+        },
+      },
+    ],
+    doctorQuestions: {
+      en: ["Complete full antibiotic duration even if fever resolves?"],
+      roman_urdu: ["Kya bukhar utarnay ke baad bhi antibiotic ka poora course mukammal karna hai?"],
+      urdu: ["کیا بخار اترنے کے بعد بھی اینٹی بائیوٹک کا پورا کورس مکمل کرنا ضروری ہے؟"],
+    },
+    summary: {
+      en: "Pediatric CBC showing elevated WBC count (14.8 x10^9/L) compatible with acute tonsillitis; normal hemoglobin.",
+      roman_urdu: "Hamza ki CBC report mein infection (WBC 14.8) barha hua hai aur khoon normal hai.",
+      urdu: "حمزہ کی سی بی سی رپورٹ میں انفیکشن کے سفید خلیات بڑھے ہوئے ہیں جبکہ ہیموگلوبن نارمل ہے۔",
+    },
+    rawAnalysisTimestamp: "2026-02-14T13:00:00.000Z",
+    pharmacistReview: {
+      status: "approved",
+      reviewedAt: "2026-02-14T13:30:00.000Z",
+      reviewedBy: "Dr. Ayesha Khan, PharmD",
+    },
+  },
+];
+
 function seedDatabase(): AppDatabase {
   return {
-    patients: [DEFAULT_PATIENT_SALMA],
-    records: [DEFAULT_RECORD_RX_V2, DEFAULT_RECORD_PAST, DEFAULT_RECORD_RX_V1],
+    patients: [...EXTRA_SEEDED_PATIENTS],
+    records: [
+      DEFAULT_RECORD_RX_V2,
+      DEFAULT_RECORD_PAST,
+      DEFAULT_RECORD_RX_V1,
+      ...EXTRA_SEEDED_LABS,
+    ],
     schedules: getSeedScheduleItems(),
     chatHistory: {
       "patient-ammi-salma": [
@@ -623,9 +1116,23 @@ function seedDatabase(): AppDatabase {
 
 function ensureSeedVersionsBackfilled(db: AppDatabase): boolean {
   let mutated = false;
-  if (!db.patients.some((p) => p.id === "patient-ammi-salma")) {
-    return false;
+  const patientIds = new Set(db.patients.map((p) => p.id));
+
+  for (const seedPatient of EXTRA_SEEDED_PATIENTS) {
+    if (!patientIds.has(seedPatient.id)) {
+      db.patients.push(seedPatient);
+      patientIds.add(seedPatient.id);
+      mutated = true;
+    } else if (seedPatient.id === "patient-ammi-salma") {
+      const existingAmmi = db.patients.find((p) => p.id === "patient-ammi-salma");
+      if (existingAmmi && !existingAmmi.emergencyContact) {
+        existingAmmi.emergencyContact = seedPatient.emergencyContact;
+        existingAmmi.pregnancyStatus = existingAmmi.pregnancyStatus || "none";
+        mutated = true;
+      }
+    }
   }
+
   const existingIds = new Set(db.records.map((r) => r.id));
   const rxCount = db.records.filter(
     (r) => r.patientId === "patient-ammi-salma" && r.documentType === "prescription"
@@ -633,13 +1140,24 @@ function ensureSeedVersionsBackfilled(db: AppDatabase): boolean {
   if (rxCount < 2) {
     if (!existingIds.has(DEFAULT_RECORD_RX_V1.id)) {
       db.records.push(DEFAULT_RECORD_RX_V1);
+      existingIds.add(DEFAULT_RECORD_RX_V1.id);
       mutated = true;
     }
     if (!existingIds.has(DEFAULT_RECORD_RX_V2.id)) {
       db.records.unshift(DEFAULT_RECORD_RX_V2);
+      existingIds.add(DEFAULT_RECORD_RX_V2.id);
       mutated = true;
     }
   }
+
+  for (const labRec of EXTRA_SEEDED_LABS) {
+    if (!existingIds.has(labRec.id)) {
+      db.records.push(labRec);
+      existingIds.add(labRec.id);
+      mutated = true;
+    }
+  }
+
   return mutated;
 }
 
@@ -826,13 +1344,33 @@ export class SehatDatabase {
 
   static async addPatient(patient: PatientProfile): Promise<void> {
     const db = await this.readRaw();
-    const existingIdx = db.patients.findIndex((p) => p.id === patient.id);
+    const normalized: PatientProfile = {
+      ...patient,
+      isPregnant: patient.pregnancyStatus === "pregnant" || Boolean(patient.isPregnant),
+    };
+    const existingIdx = db.patients.findIndex((p) => p.id === normalized.id);
     if (existingIdx >= 0) {
-      db.patients[existingIdx] = patient;
+      db.patients[existingIdx] = normalized;
     } else {
-      db.patients.push(patient);
+      db.patients.push(normalized);
     }
     await this.writeRaw(db);
+  }
+
+  static async updatePatient(patient: PatientProfile): Promise<PatientProfile | null> {
+    const db = await this.readRaw();
+    const idx = db.patients.findIndex((p) => p.id === patient.id);
+    if (idx < 0) return null;
+    const prev = db.patients[idx];
+    const updated: PatientProfile = {
+      ...prev,
+      ...patient,
+      isPregnant: patient.pregnancyStatus === "pregnant" || Boolean(patient.isPregnant),
+      createdAt: prev.createdAt || patient.createdAt,
+    };
+    db.patients[idx] = updated;
+    await this.writeRaw(db);
+    return updated;
   }
 
   static async updatePatientMedications(

@@ -34,11 +34,13 @@ export interface UiTranslations {
   };
   header: {
     workspaceTab: string;
+    patientsTab: string;
     scheduleTab: string;
     queueTab: string;
     historyTab: string;
     impactTab: string;
     mobileWorkspace: string;
+    mobilePatients: string;
     mobileSchedule: string;
     mobileQueue: string;
     mobileHistory: string;
@@ -232,6 +234,50 @@ export interface UiTranslations {
     noLabContext: string;
     noDiffMeds: string;
   };
+  patients: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    registerBtn: string;
+    cancelRegister: string;
+    duplicateWarning: string;
+    activeProfileBadge: string;
+    setActiveBtn: string;
+    editProfileBtn: string;
+    saveProfileBtn: string;
+    saving: string;
+    fullNameLabel: string;
+    ageLabel: string;
+    genderLabel: string;
+    relationshipLabel: string;
+    pregnancyLabel: string;
+    renalFlag: string;
+    hepaticFlag: string;
+    conditionsLabel: string;
+    allergiesLabel: string;
+    emergencyNameLabel: string;
+    emergencyPhoneLabel: string;
+    emergencyRelLabel: string;
+    activeMedsTitle: string;
+    timelineTitle: string;
+    noTimelineRecords: string;
+    pregnancyOptions: {
+      none: string;
+      pregnant: string;
+      lactating: string;
+      not_applicable: string;
+    };
+  };
+  labs: {
+    trendsTitle: string;
+    trendsSubtitle: string;
+    labRefLabel: string;
+    labVaryDisclaimer: string;
+    historicalVsLatest: string;
+    noTrendData: string;
+    latestValueLabel: string;
+    changeFromPrior: string;
+  };
 }
 
 const EN_TRANSLATIONS: UiTranslations = {
@@ -273,11 +319,13 @@ const EN_TRANSLATIONS: UiTranslations = {
   },
   header: {
     workspaceTab: "Workspace",
+    patientsTab: "Patients",
     scheduleTab: "Schedule",
     queueTab: "Pharmacist Queue",
     historyTab: "Records & History",
     impactTab: "Impact & Architecture",
     mobileWorkspace: "Workspace",
+    mobilePatients: "Patients",
     mobileSchedule: "Schedule",
     mobileQueue: "Queue",
     mobileHistory: "History",
@@ -488,6 +536,54 @@ const EN_TRANSLATIONS: UiTranslations = {
     noLabContext: "No recent lab biomarkers recorded for this patient yet.",
     noDiffMeds: "No medicines recorded in the selected versions.",
   },
+  patients: {
+    title: "Patient Medical Profiles & Longitudinal Timeline",
+    subtitle:
+      "Manage Pakistani patient demographics, chronic conditions, pregnancy/organ precautions, emergency contacts, and medical records.",
+    searchPlaceholder: "Search by patient name, condition, allergy, or medicine...",
+    registerBtn: "+ Register New Patient",
+    cancelRegister: "Close Registration Form",
+    duplicateWarning:
+      "Potential duplicate profile detected: an existing patient already has this same Name and Age.",
+    activeProfileBadge: "Active Patient",
+    setActiveBtn: "Switch to Patient",
+    editProfileBtn: "Edit Profile",
+    saveProfileBtn: "Save Patient Profile",
+    saving: "Saving...",
+    fullNameLabel: "Full Name",
+    ageLabel: "Age (Years)",
+    genderLabel: "Gender",
+    relationshipLabel: "Family Relationship",
+    pregnancyLabel: "Pregnancy / Lactation Status",
+    renalFlag: "Known Renal Impairment / CKD",
+    hepaticFlag: "Known Hepatic / Liver Impairment",
+    conditionsLabel: "Medical Conditions (comma-separated)",
+    allergiesLabel: "Allergies (comma-separated)",
+    emergencyNameLabel: "Emergency Contact Name",
+    emergencyPhoneLabel: "Emergency Contact Phone",
+    emergencyRelLabel: "Contact Relationship",
+    activeMedsTitle: "Active Prescriptions & Medications",
+    timelineTitle: "Chronological Prescription & Lab Timeline",
+    noTimelineRecords: "No prescriptions or lab reports recorded for this patient yet.",
+    pregnancyOptions: {
+      none: "Not Pregnant",
+      pregnant: "Pregnant (Caution Rules Active)",
+      lactating: "Lactating / Breastfeeding",
+      not_applicable: "Not Applicable",
+    },
+  },
+  labs: {
+    trendsTitle: "Biomarker Trend Explorer (Historical vs. Latest)",
+    trendsSubtitle:
+      "Compare lab readings chronologically using the exact printed laboratory reference ranges.",
+    labRefLabel: "Printed Lab Ref Range",
+    labVaryDisclaimer:
+      "Clinical Note: Reference intervals vary by laboratory and assay method — always interpret results against the printed range on your original lab report.",
+    historicalVsLatest: "Historical vs. Latest Trend",
+    noTrendData: "Upload or analyze 1+ lab report to visualize biomarker trends.",
+    latestValueLabel: "Latest Reading",
+    changeFromPrior: "vs. prior visit",
+  },
 };
 
 const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
@@ -547,6 +643,18 @@ const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
     noLabContext: "Is mareez ki koi haliya lab report record nahi hui.",
     noDiffMeds: "Muntakhab versions mein koi dawai nahi mili.",
   },
+  patients: {
+    ...EN_TRANSLATIONS.patients,
+    title: "Mareezon Ke Mukammal Tibbi Profiles aur Timeline",
+    registerBtn: "+ Naya Mareez Register Karein",
+  },
+  labs: {
+    ...EN_TRANSLATIONS.labs,
+    trendsTitle: "Lab Reports Trend Chart (Pichli vs. Nayi Report)",
+    labRefLabel: "Lab Ki Di Hui Had (Ref Range)",
+    labVaryDisclaimer:
+      "Tibbi Note: Har laboratory ke reference ranges alag ho sakte hain — hamesha apni asal report par chhape range ke mutabiq parhein.",
+  },
 };
 
 const URDU_TRANSLATIONS: UiTranslations = {
@@ -588,11 +696,13 @@ const URDU_TRANSLATIONS: UiTranslations = {
   },
   header: {
     workspaceTab: "ورک اسپیس",
+    patientsTab: "مریض پروفائلز",
     scheduleTab: "روزانہ شیڈول",
     queueTab: "فارماسسٹ جائزہ",
     historyTab: "طبی ریکارڈ",
     impactTab: "کارکردگی اور آرکیٹیکچر",
     mobileWorkspace: "ورک اسپیس",
+    mobilePatients: "مریض",
     mobileSchedule: "شیڈول",
     mobileQueue: "جائزہ",
     mobileHistory: "ریکارڈ",
@@ -802,6 +912,54 @@ const URDU_TRANSLATIONS: UiTranslations = {
     crossVisitLabContext: "مختلف وزٹس کی لیب رپورٹس کا حوالہ",
     noLabContext: "اس مریض کی کوئی حالیہ لیب رپورٹ ریکارڈ میں موجود نہیں۔",
     noDiffMeds: "منتخب کردہ ورژنز میں کوئی دوا درج نہیں ہے۔",
+  },
+  patients: {
+    title: "مریضوں کے مکمل طبی پروفائلز اور ریکارڈ ٹائم لائن",
+    subtitle:
+      "مریض کی عمر، امراض، حمل یا گردے/جگر کی کیفیت، ہنگامی رابطہ اور نسخوں و لیب رپورٹس کی مکمل تاریخ محفوظ کریں۔",
+    searchPlaceholder: "مریض کا نام، مرض، الرجی یا دوا تلاش کریں...",
+    registerBtn: "+ نیا مریض رجسٹر کریں",
+    cancelRegister: "فارم بند کریں",
+    duplicateWarning:
+      "ممکنہ دوہرا پروفائل: اسی نام اور عمر کا مریض پہلے سے ریکارڈ میں موجود ہے۔",
+    activeProfileBadge: "منتخب مریض",
+    setActiveBtn: "مریض منتخب کریں",
+    editProfileBtn: "پروفائل ترمیم",
+    saveProfileBtn: "پروفائل محفوظ کریں",
+    saving: "محفوظ ہو رہا ہے...",
+    fullNameLabel: "مکمل نام",
+    ageLabel: "عمر (سال)",
+    genderLabel: "جنس",
+    relationshipLabel: "رشتہ",
+    pregnancyLabel: "حمل یا رضاعت کی صورتحال",
+    renalFlag: "گردوں کی کمزوری (CKD / Renal Flag)",
+    hepaticFlag: "جگر کی بیماری (Hepatic Flag)",
+    conditionsLabel: "طبی امراض (کوما سے الگ کریں)",
+    allergiesLabel: "الرجی (کوما سے الگ کریں)",
+    emergencyNameLabel: "ہنگامی رابطہ شخص کا نام",
+    emergencyPhoneLabel: "ہنگامی فون نمبر",
+    emergencyRelLabel: "رابطے کا رشتہ",
+    activeMedsTitle: "موجودہ فعال ادویات",
+    timelineTitle: "نسخوں اور لیب رپورٹس کی تاریخی ٹائم لائن",
+    noTimelineRecords: "اس مریض کا کوئی نسخہ یا لیب رپورٹ ابھی تک موجود نہیں۔",
+    pregnancyOptions: {
+      none: "حمل نہیں",
+      pregnant: "حاملہ (خصوصی حفاظتی قوانین فعال)",
+      lactating: "دودھ پلانے والی ماں",
+      not_applicable: "لاگو نہیں",
+    },
+  },
+  labs: {
+    trendsTitle: "لیب رپورٹس کا تقابلی گراف (سابقہ بمقابلہ جدید)",
+    trendsSubtitle:
+      "ہر ٹیسٹ کا تاریخی رجحان لیبارٹری کی اپنی مطبوعہ ریفرنس رینج کے مطابق دیکھیں۔",
+    labRefLabel: "لیبارٹری کی دی گئی حد",
+    labVaryDisclaimer:
+      "طبی وضاحت: مختلف لیبارٹریز کی نارمل حدود مختلف ہو سکتی ہیں — ہمیشہ اپنی اصل رپورٹ پر لکھی حد کو ترجیح دیں۔",
+    historicalVsLatest: "تاریخی اور تازہ ترین رجحان",
+    noTrendData: "رجحان دیکھنے کے لیے کم از کم ایک لیب رپورٹ اپ لوڈ کریں۔",
+    latestValueLabel: "تازہ ترین نتیجہ",
+    changeFromPrior: "پچھلے وزٹ کے مقابلے میں",
   },
 };
 

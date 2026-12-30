@@ -5,6 +5,7 @@ import { FileText, FlaskConical, ShieldCheck, AlertTriangle, GitCompare } from "
 import { DocumentAnalysisResult } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { ResultsView } from "./ResultsView";
+import { LabTrendsCard } from "./LabTrendsCard";
 
 export const HistoryView: React.FC = () => {
   const { language, activePatientId, activePatient } = useAccessibility();
@@ -55,6 +56,9 @@ export const HistoryView: React.FC = () => {
           {records.length} Record(s)
         </span>
       </div>
+
+      {/* Interactive Lab Biomarker Trends */}
+      <LabTrendsCard patientId={activePatientId} patientName={patientShortName} />
 
       {/* Past vs Current Prescription Side-by-Side Comparison */}
       {latestRx && (

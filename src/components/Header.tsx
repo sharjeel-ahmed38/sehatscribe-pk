@@ -23,7 +23,7 @@ import { useAccessibility } from "@/lib/accessibilityContext";
 import { getTranslations } from "@/lib/i18n";
 import { Language } from "@/lib/types";
 
-export type AppTab = "workspace" | "schedule" | "queue" | "history" | "impact";
+export type AppTab = "workspace" | "patients" | "schedule" | "queue" | "history" | "impact";
 
 interface HeaderProps {
   activeTab: AppTab;
@@ -81,6 +81,12 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
         label: t.header.workspaceTab,
         mobileLabel: t.header.mobileWorkspace,
         icon: Cpu
+      },
+      {
+        id: "patients",
+        label: t.header.patientsTab,
+        mobileLabel: t.header.mobilePatients,
+        icon: Users
       },
       {
         id: "schedule",
@@ -459,7 +465,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
       {/* Mobile Bottom Navigation Bar (< md) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] grid grid-cols-4 px-2 no-print"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] grid grid-cols-5 px-1 no-print"
       >
         {[
           ...primaryTabs,

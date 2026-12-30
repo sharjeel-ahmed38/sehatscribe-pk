@@ -19,6 +19,12 @@ const ActiveMedicationSchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 
+export const EmergencyContactSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  phone: z.string().trim().min(5).max(30),
+  relationship: z.string().trim().min(1).max(60),
+});
+
 export const PatientSchema = z.object({
   id: z.string().trim().min(2).max(100),
   name: z.string().trim().min(1).max(120),
@@ -28,6 +34,11 @@ export const PatientSchema = z.object({
   allergies: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
   chronicConditions: z.array(z.string().trim().min(1).max(120)).max(30).default([]),
   activeMedications: z.array(ActiveMedicationSchema).max(50).default([]),
+  pregnancyStatus: z.enum(["not_applicable", "pregnant", "lactating", "none"]).optional(),
+  isPregnant: z.boolean().optional(),
+  renalImpairment: z.boolean().optional(),
+  hepaticImpairment: z.boolean().optional(),
+  emergencyContact: EmergencyContactSchema.optional(),
   createdAt: z.string().trim().min(4).max(64).optional(),
 });
 
@@ -38,6 +49,10 @@ export const DbPostSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("createPatient"),
+    patient: PatientSchema,
+  }),
+  z.object({
+    action: z.literal("updatePatient"),
     patient: PatientSchema,
   }),
   z.object({

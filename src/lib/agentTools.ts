@@ -144,9 +144,18 @@ function normalizeExtractedDocument(raw: Partial<DocumentAnalysisResult>): Parti
           confidenceLevel: bio.confidenceLevel,
           requiresPharmacistReview: bio.requiresPharmacistReview
         });
+        const fallbackRange =
+          bio.normalMin !== undefined && bio.normalMax !== undefined
+            ? `${bio.normalMin} – ${bio.normalMax} ${bio.unit || ""}`.trim()
+            : undefined;
         return {
           ...bio,
+          panel: typeof bio.panel === "string" && bio.panel.trim() ? bio.panel.trim() : "Other",
           unit: bio.unit || "",
+          referenceRange:
+            typeof bio.referenceRange === "string" && bio.referenceRange.trim()
+              ? bio.referenceRange.trim()
+              : fallbackRange,
           status,
           confidence: bioFlags.confidence,
           confidenceLevel: bioFlags.confidenceLevel,
@@ -224,7 +233,8 @@ Return STRICT valid JSON only (no markdown):
     "instructions": { "en": "", "roman_urdu": "", "urdu": "" }
   }],
   "biomarkers": [{
-    "name": "", "value": 0, "unit": "", "normalMin": 0, "normalMax": 0,
+    "name": "", "panel": "CBC" | "HbA1c" | "FBS_RBS" | "Lipid_Profile" | "LFT" | "RFT" | "Thyroid" | "Vitamin_D" | "Vitamin_B12" | "Electrolytes" | "Other",
+    "value": 0, "unit": "", "referenceRange": "exact printed range from report", "normalMin": 0, "normalMax": 0,
     "status": "Normal"|"High"|"Low"|"Critical",
     "confidence": 0-100,
     "confidenceLevel": "high" | "medium" | "low",
@@ -233,10 +243,10 @@ Return STRICT valid JSON only (no markdown):
   }],
   "summary": { "en": "", "roman_urdu": "", "urdu": "" }
 }
-Rules: Never guess illegible handwriting silently. If handwritten name/strength/frequency is unclear, score confidence <85, set confidenceLevel="low", requiresPharmacistReview=true, and list unreadable attributes in "missingFields". Set requiresPharmacistReview=true for Critical/High/Low biomarkers. Use Urdu script for "urdu" and everyday Pakistani Roman Urdu for "roman_urdu".`;
+Rules: Extract every biomarker across CBC, HbA1c, FBS/RBS, Lipid Profile, LFT, RFT, Thyroid Profile, Vitamin D, Vitamin B12, and Electrolytes, ALWAYS preserving the printed lab referenceRange and unit from the report (never assume universal ranges). Never guess illegible handwriting silently. If handwritten name/strength/frequency is unclear, score confidence <85, set confidenceLevel="low", requiresPharmacistReview=true, and list unreadable attributes in "missingFields". Set requiresPharmacistReview=true for Critical/High/Low biomarkers. Use Urdu script for "urdu" and everyday Pakistani Roman Urdu for "roman_urdu".`;
 
     const strictRetryPrompt = `Return ONLY compact valid JSON (start with "{", end with "}", no markdown, keep every instruction/summary field under 15 words, escape all quotes):
-{"documentType":"prescription"|"lab_report","doctorOrLabInfo":{"doctorName":"","clinicOrLabName":"","specialty":"","date":"YYYY-MM-DD","city":""},"medicines":[{"id":"med-1","name":"","genericSalt":"","strength":"","dosage":"1 tab","frequency":"","duration":"","route":"Oral","foodTiming":"after_food"|"before_food","slots":["subah"],"missingFields":[],"confidence":90,"instructions":{"en":"","roman_urdu":"","urdu":""}}],"biomarkers":[{"name":"","value":0,"unit":"","normalMin":0,"normalMax":0,"status":"Normal"|"High"|"Low"|"Critical","interpretation":{"en":"","roman_urdu":"","urdu":""}}],"summary":{"en":"","roman_urdu":"","urdu":""}}`;
+{"documentType":"prescription"|"lab_report","doctorOrLabInfo":{"doctorName":"","clinicOrLabName":"","specialty":"","date":"YYYY-MM-DD","city":""},"medicines":[{"id":"med-1","name":"","genericSalt":"","strength":"","dosage":"1 tab","frequency":"","duration":"","route":"Oral","foodTiming":"after_food"|"before_food","slots":["subah"],"missingFields":[],"confidence":90,"instructions":{"en":"","roman_urdu":"","urdu":""}}],"biomarkers":[{"name":"","panel":"CBC","value":0,"unit":"","referenceRange":"","normalMin":0,"normalMax":0,"status":"Normal"|"High"|"Low"|"Critical","interpretation":{"en":"","roman_urdu":"","urdu":""}}],"summary":{"en":"","roman_urdu":"","urdu":""}}`;
 
     if (onTrace) onTrace("Calling consolidated Gemini Vision API with multimodal payload...");
 

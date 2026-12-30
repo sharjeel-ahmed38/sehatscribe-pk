@@ -55,6 +55,14 @@ export interface PharmacistReviewMeta {
   reviewedBy?: string;
 }
 
+export type PregnancyStatus = "not_applicable" | "pregnant" | "lactating" | "none";
+
+export interface EmergencyContact {
+  name: string;
+  phone: string;
+  relationship: string;
+}
+
 export interface PatientProfile {
   id: string;
   name: string;
@@ -64,9 +72,11 @@ export interface PatientProfile {
   allergies: string[];
   chronicConditions: string[];
   activeMedications: ActiveMedication[];
+  pregnancyStatus?: PregnancyStatus;
   isPregnant?: boolean;
   renalImpairment?: boolean;
   hepaticImpairment?: boolean;
+  emergencyContact?: EmergencyContact;
   createdAt: string;
 }
 
@@ -120,10 +130,25 @@ export interface ExtractedMedicine {
   };
 }
 
+export type LabPanelName =
+  | "CBC"
+  | "HbA1c"
+  | "FBS_RBS"
+  | "Lipid_Profile"
+  | "LFT"
+  | "RFT"
+  | "Thyroid"
+  | "Vitamin_D"
+  | "Vitamin_B12"
+  | "Electrolytes"
+  | "Other";
+
 export interface LabBiomarker {
   name: string;
+  panel?: LabPanelName | string;
   value: number | string;
   unit: string;
+  referenceRange?: string;
   normalMin?: number;
   normalMax?: number;
   status: "Normal" | "High" | "Low" | "Critical";

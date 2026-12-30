@@ -11,6 +11,7 @@ import { HistoryView } from "@/components/HistoryView";
 import { ImpactView } from "@/components/ImpactView";
 import { CaregiverDashboardBanner } from "@/components/CaregiverDashboardBanner";
 import { PharmacistQueueView } from "@/components/PharmacistQueueView";
+import { PatientsView } from "@/components/PatientsView";
 import { ShieldCheck } from "lucide-react";
 
 function SehatScribeShell() {
@@ -31,6 +32,8 @@ function SehatScribeShell() {
         {activeTab === "workspace" && (
           <WorkspaceView onOpenPharmacistQueue={handleOpenPharmacistQueue} />
         )}
+
+        {activeTab === "patients" && <PatientsView />}
 
         {activeTab === "schedule" && (
           <div className="space-y-6">

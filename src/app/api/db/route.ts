@@ -147,10 +147,29 @@ export async function POST(req: NextRequest) {
     if (payload.action === "createPatient") {
       const patientToSave: PatientProfile = {
         ...payload.patient,
+        isPregnant:
+          payload.patient.pregnancyStatus === "pregnant" || Boolean(payload.patient.isPregnant),
         createdAt: payload.patient.createdAt || new Date().toISOString(),
       };
       await SehatDatabase.addPatient(patientToSave);
       return NextResponse.json({ success: true, patient: patientToSave });
+    }
+
+    if (payload.action === "updatePatient") {
+      const patientToUpdate: PatientProfile = {
+        ...payload.patient,
+        isPregnant:
+          payload.patient.pregnancyStatus === "pregnant" || Boolean(payload.patient.isPregnant),
+        createdAt: payload.patient.createdAt || new Date().toISOString(),
+      };
+      const updated = await SehatDatabase.updatePatient(patientToUpdate);
+      if (!updated) {
+        return NextResponse.json(
+          { error: "Patient not found", code: "PATIENT_NOT_FOUND" },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({ success: true, patient: updated });
     }
 
     if (payload.action === "updateAllergies") {

@@ -35,6 +35,7 @@ import {
 } from "@/lib/types";
 import { TTSButton } from "./TTSButton";
 import { CaregiverEmergencyCard } from "./CaregiverEmergencyCard";
+import { LabTrendsCard } from "./LabTrendsCard";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
 import {
@@ -1022,9 +1023,14 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             </div>
           )}
 
-          {/* Lab Biomarker Gradient Range Bars */}
+          {/* Lab Biomarker Gradient Range Bars + Reference Disclaimer + Recharts Trends */}
           {record.documentType === "lab_report" && record.biomarkers && (
             <div className="space-y-4">
+              <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span>{t.labs.labVaryDisclaimer}</span>
+              </div>
+
               {record.biomarkers.map((bio, idx) => {
                 const numVal = typeof bio.value === "number" ? bio.value : parseFloat(bio.value as string);
                 const isCrit = bio.status === "Critical";
@@ -1081,8 +1087,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Reference Interval: {bio.normalMin ?? "0"} – {bio.normalMax ?? "100"} {bio.unit}
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
+                          <span>
+                            {t.labs.labRefLabel}:{" "}
+                            <bdi dir="ltr" className="font-semibold text-slate-700 dark:text-slate-300">
+                              {bio.referenceRange ||
+                                `${bio.normalMin ?? "0"} – ${bio.normalMax ?? "100"} ${bio.unit}`.trim()}
+                            </bdi>
+                          </span>
+                          {bio.panel && bio.panel !== "Other" && (
+                            <span className="px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold">
+                              <bdi dir="ltr">{bio.panel}</bdi>
+                            </span>
+                          )}
                         </p>
                       </div>
 
@@ -1123,6 +1140,12 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   </div>
                 );
               })}
+
+              <LabTrendsCard
+                patientId={record.patientId}
+                currentRecord={record}
+                patientName={patientShortName}
+              />
             </div>
           )}
         </div>
