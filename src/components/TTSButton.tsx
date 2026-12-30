@@ -17,12 +17,13 @@ interface TTSButtonProps {
 export const TTSButton: React.FC<TTSButtonProps> = ({
   text,
   langHint,
-  label = "Listen / Suniye",
+  label,
   className = "",
   size = "md"
 }) => {
   const { speakText, stopSpeaking, isSpeaking, language } = useAccessibility();
   const t = getTranslations(language);
+  const resolvedLabel = label || t.common.listen;
 
   const handleToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -49,8 +50,8 @@ export const TTSButton: React.FC<TTSButtonProps> = ({
           ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-200 border border-rose-300 dark:border-rose-800/70 animate-pulse"
           : "bg-teal-50 dark:bg-teal-950/70 hover:bg-teal-100 dark:hover:bg-teal-900/70 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800/70"
       } ${buttonSize} ${className}`}
-      title={isSpeaking ? "Stop Speaking" : "Listen via voice"}
-      aria-label={label}
+      title={isSpeaking ? t.common.stop : resolvedLabel}
+      aria-label={resolvedLabel}
     >
       {isSpeaking ? (
         <>
@@ -60,7 +61,7 @@ export const TTSButton: React.FC<TTSButtonProps> = ({
       ) : (
         <>
           <Volume2 className="w-4 h-4 text-teal-600 dark:text-teal-300" />
-          <span>{label}</span>
+          <span>{resolvedLabel}</span>
         </>
       )}
     </button>

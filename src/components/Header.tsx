@@ -234,7 +234,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
               <button
                 type="button"
                 data-compact-btn
-                onClick={() => setLanguage(language === "urdu" ? "roman_urdu" : "en")}
+                onClick={() => setLanguage("en")}
                 className={`h-8 px-2.5 rounded-lg text-xs font-semibold transition-all ${language !== "urdu"
                   ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
@@ -471,7 +471,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                           }`}
                       >
                         <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{language === "urdu" ? "کارکردگی" : "Impact"}</span>
+                        <span>{t.header.impactShort}</span>
                       </button>
                     </div>
                   </div>

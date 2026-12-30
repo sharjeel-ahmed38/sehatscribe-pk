@@ -143,9 +143,15 @@ export const ScheduleView: React.FC = () => {
       if (items.length > 0) {
         text += `⏰ *${slotLabels[slot].name.toUpperCase()} (${slotLabels[slot].time})*:\n`;
         for (const it of items) {
-          text += `• ${it.medicineName} (${it.dosage}) - ${
-            it.timing === "before_food" ? "Khali Pait" : "Khanay ke Baad"
-          }\n  _${it.instructionsRoman}_\n`;
+          const foodLabel =
+            it.timing === "before_food" ? t.schedule.beforeFood : t.schedule.afterFood;
+          const instr =
+            language === "urdu"
+              ? it.instructionsUrdu
+              : language === "roman_urdu"
+                ? it.instructionsRoman
+                : it.instructionsEnglish;
+          text += `• ${it.medicineName} (${it.dosage}) - ${foodLabel}\n  _${instr}_\n`;
         }
         text += `\n`;
       }
@@ -400,7 +406,11 @@ export const ScheduleView: React.FC = () => {
                         </span>
                         <TTSButton
                           text={`${item.medicineName}. ${
-                            language === "urdu" ? item.instructionsUrdu : item.instructionsRoman
+                            language === "urdu"
+                              ? item.instructionsUrdu
+                              : language === "roman_urdu"
+                                ? item.instructionsRoman
+                                : item.instructionsEnglish
                           }`}
                           size="sm"
                           label={t.common.listen}

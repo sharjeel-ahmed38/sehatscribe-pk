@@ -274,7 +274,7 @@ export const LabTrendsCard: React.FC<LabTrendsCardProps> = ({
                 color: darkMode ? "#F1F5F9" : "#0F172A",
               }}
               formatter={(val: unknown) => [`${String(val)} ${latestPoint?.unit || ""}`, activeMetric]}
-              labelFormatter={(label) => `Date: ${label}`}
+              labelFormatter={(label) => `${t.labs.dateTooltipPrefix} ${label}`}
             />
             {latestPoint?.normalMin !== undefined && latestPoint?.normalMax !== undefined && (
               <ReferenceArea

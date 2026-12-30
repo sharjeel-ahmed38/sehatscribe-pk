@@ -29,7 +29,7 @@ interface AccessibilityContextType {
 const AccessibilityContext = createContext<AccessibilityContextType | undefined>(undefined);
 
 export function AccessibilityProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguage] = useState<Language>("roman_urdu");
+  const [language, setLanguage] = useState<Language>("en");
   const [role, setRoleState] = useState<UserRole>("caregiver");
   const [darkMode, setDarkMode] = useState(false);
   const [highContrast, setHighContrast] = useState(false);

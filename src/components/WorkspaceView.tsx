@@ -323,7 +323,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ onOpenPharmacistQu
                   {t.diff.title}
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {patientShortName} • <bdi dir="ltr">{prescriptionRecords.length} versions available</bdi>
+                  {patientShortName} • {t.diff.versionsAvailable(prescriptionRecords.length)}
                 </p>
               </div>
             </div>

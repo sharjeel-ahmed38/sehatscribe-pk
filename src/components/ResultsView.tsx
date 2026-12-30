@@ -545,7 +545,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   ? interactions[0].recommendation[language] || interactions[0].clinicalReason
                   : redFlags[0]?.details[language] || "Safety warning active"
               }
-              label={isUrdu ? "انتباہ سنیں" : "Listen / Suniye"}
+              label={isUrdu ? "انتباہ سنیں" : t.common.listen}
               size="sm"
             />
           </div>
@@ -692,7 +692,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           </div>
           <TTSButton
             text={record.summary[language] || record.summary.en}
-            label={isUrdu ? "خلاصہ سنیں" : "Listen / Suniye"}
+            label={isUrdu ? "خلاصہ سنیں" : t.common.listen}
           />
         </div>
         <p className="text-slate-800 dark:text-slate-200 text-sm sm:text-base leading-relaxed font-medium">
@@ -925,22 +925,26 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
                         {med.slots.includes("subah") && (
                           <span className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/70 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                            <Sun className="w-3 h-3 text-amber-600 dark:text-amber-400" /> Subah
+                            <Sun className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <span>{t.schedule.slots.subah.name}</span>
                           </span>
                         )}
                         {med.slots.includes("dopehar") && (
                           <span className="px-2.5 py-1 bg-orange-50 dark:bg-orange-950/60 text-orange-900 dark:text-orange-200 border border-orange-200 dark:border-orange-800/70 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                            <Sun className="w-3 h-3 text-orange-600 dark:text-orange-400" /> Dopehar
+                            <Sun className="w-3 h-3 text-orange-600 dark:text-orange-400 shrink-0" />
+                            <span>{t.schedule.slots.dopehar.name}</span>
                           </span>
                         )}
                         {med.slots.includes("shaam") && (
                           <span className="px-2.5 py-1 bg-purple-50 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border border-purple-200 dark:border-purple-800/70 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                            <Sunset className="w-3 h-3 text-purple-600 dark:text-purple-400" /> Shaam
+                            <Sunset className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+                            <span>{t.schedule.slots.shaam.name}</span>
                           </span>
                         )}
                         {med.slots.includes("raat") && (
                           <span className="px-2.5 py-1 bg-slate-900 dark:bg-slate-950 text-white border border-slate-800 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
-                            <Moon className="w-3 h-3 text-indigo-300" /> Raat
+                            <Moon className="w-3 h-3 text-indigo-300 shrink-0" />
+                            <span>{t.schedule.slots.raat.name}</span>
                           </span>
                         )}
                       </div>
@@ -1132,9 +1136,13 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         />
                       </div>
                       <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1.5">
-                        <span>Low</span>
-                        <span className="text-emerald-700 dark:text-emerald-400">Healthy Target</span>
-                        <span className="text-rose-600 dark:text-rose-400">High / Critical</span>
+                        <span>{isUrdu ? "کم" : "Low"}</span>
+                        <span className="text-emerald-700 dark:text-emerald-400">
+                          {isUrdu ? "نارمل حد" : "Healthy Target"}
+                        </span>
+                        <span className="text-rose-600 dark:text-rose-400">
+                          {isUrdu ? "زیادہ / تشویشناک" : "High / Critical"}
+                        </span>
                       </div>
                     </div>
 
@@ -1161,21 +1169,27 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div>
               <h3 className="font-bold text-slate-900 dark:text-slate-50 text-lg flex items-center gap-2">
-                <TrendingDown className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                DRAP-Approved Pakistani Generic Equivalents
+                <TrendingDown className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>
+                  {isUrdu
+                    ? "ڈریپ (DRAP) سے منظور شدہ پاکستانی متبادل ادویات"
+                    : "DRAP-Approved Pakistani Generic Equivalents"}
+                </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Bioequivalent local brands that reduce monthly household medicine bills.
+                {isUrdu
+                  ? "مقامی معیاری متبادل ادویات جو ماہانہ علاج کے اخراجات کم کرتی ہیں۔"
+                  : "Bioequivalent local brands that reduce monthly household medicine bills."}
               </p>
             </div>
             {record.totalMonthlySavingsPKR ? (
               <div className="px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/60 rounded-2xl border border-emerald-200 dark:border-emerald-800/70 text-end shrink-0">
                 <span className="text-[11px] text-emerald-800 dark:text-emerald-200 font-bold uppercase tracking-wider block">
-                  Monthly Household Savings
+                  {isUrdu ? "ممکنہ ماہانہ بچت" : "Monthly Household Savings"}
                 </span>
-                <span className="text-xl font-black text-emerald-700 dark:text-emerald-300 font-mono">
+                <bdi dir="ltr" className="text-xl font-black text-emerald-700 dark:text-emerald-300 font-mono block">
                   PKR {record.totalMonthlySavingsPKR.toLocaleString()} / mo
-                </span>
+                </bdi>
               </div>
             ) : null}
           </div>
@@ -1190,28 +1204,40 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                        Prescribed Brand
+                        {isUrdu ? "تجویز کردہ برانڈ" : "Prescribed Brand"}
                       </span>
-                      <h4 className="font-extrabold text-slate-900 dark:text-slate-50 text-base">{gen.prescribedBrand}</h4>
-                      <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">{gen.activeMolecule}</p>
+                      <h4 className="font-extrabold text-slate-900 dark:text-slate-50 text-base">
+                        <bdi dir="ltr">{gen.prescribedBrand}</bdi>
+                      </h4>
+                      <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                        <bdi dir="ltr">{gen.activeMolecule}</bdi>
+                      </p>
                     </div>
                     <span className="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/70 shrink-0 font-mono">
-                      Save Rs. {gen.monthlySavingsPKR}
+                      <bdi dir="ltr">
+                        {isUrdu ? `بچت Rs. ${gen.monthlySavingsPKR}` : `Save Rs. ${gen.monthlySavingsPKR}`}
+                      </bdi>
                     </span>
                   </div>
 
                   <div className="mt-3 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block">
-                      Recommended Local Generic
+                      {isUrdu ? "مقامی متبادل دوا" : "Recommended Local Generic"}
                     </span>
-                    <p className="font-bold text-emerald-900 dark:text-emerald-100 text-sm mt-0.5">{gen.pakistaniGeneric}</p>
+                    <p className="font-bold text-emerald-900 dark:text-emerald-100 text-sm mt-0.5">
+                      <bdi dir="ltr">{gen.pakistaniGeneric}</bdi>
+                    </p>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{gen.drapApprovedNotes}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/70 dark:border-slate-800 font-mono">
-                  <span className="text-slate-500 dark:text-slate-400 line-through">Brand: Rs. {gen.originPricePKR}</span>
-                  <span className="font-extrabold text-slate-900 dark:text-slate-50">Generic: Rs. {gen.genericPricePKR}</span>
+                  <span className="text-slate-500 dark:text-slate-400 line-through">
+                    {isUrdu ? "برانڈ:" : "Brand:"} <bdi dir="ltr">Rs. {gen.originPricePKR}</bdi>
+                  </span>
+                  <span className="font-extrabold text-slate-900 dark:text-slate-50">
+                    {isUrdu ? "متبادل:" : "Generic:"} <bdi dir="ltr">Rs. {gen.genericPricePKR}</bdi>
+                  </span>
                 </div>
               </div>
             ))}

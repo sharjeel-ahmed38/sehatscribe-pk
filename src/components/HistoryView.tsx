@@ -4,14 +4,16 @@ import React, { useState, useEffect } from "react";
 import { FileText, FlaskConical, ShieldCheck, AlertTriangle, GitCompare } from "lucide-react";
 import { DocumentAnalysisResult } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
+import { getTranslations } from "@/lib/i18n";
 import { ResultsView } from "./ResultsView";
 import { LabTrendsCard } from "./LabTrendsCard";
 
 export const HistoryView: React.FC = () => {
   const { language, activePatientId, activePatient } = useAccessibility();
+  const t = getTranslations(language);
   const [records, setRecords] = useState<DocumentAnalysisResult[]>([]);
   const [selectedRecord, setSelectedRecord] = useState<DocumentAnalysisResult | null>(null);
-  const patientShortName = activePatient?.name?.split(" (")[0].trim() || "Patient";
+  const patientShortName = activePatient?.name?.split(" (")[0].trim() || t.common.patient;
 
   useEffect(() => {
     fetch(`/api/db?type=records&patientId=${activePatientId}`)
@@ -38,7 +40,7 @@ export const HistoryView: React.FC = () => {
       <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800/70">
-            Chronological Prescription Timeline
+            {t.history.badge}
           </span>
           <h2 className="text-xl font-bold text-[#0F172A] dark:text-[#F1F5F9] mt-1.5">
             {language === "urdu"
@@ -48,12 +50,12 @@ export const HistoryView: React.FC = () => {
               : "Chronological Medical History & Prescription Timeline"}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Versioned vertical timeline showing v1/v2/v3 history, dosage/frequency diffs, verification badges &amp; full clinical reports.
+            {t.history.subtitle}
           </p>
         </div>
 
         <span className="text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 shrink-0">
-          {records.length} Record(s)
+          {t.history.recordCount(records.length)}
         </span>
       </div>
 
@@ -64,35 +66,35 @@ export const HistoryView: React.FC = () => {
       {latestRx && (
         <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
           <div className="flex items-center gap-2">
-            <GitCompare className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+            <GitCompare className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
             <h3 className="font-bold text-slate-900 dark:text-slate-50 text-sm">
-              Past vs. Current Prescription Snapshot
+              {t.history.snapshotTitle}
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Previous Prescription / Baseline
+                  {t.history.previousRxLabel}
                 </span>
                 {previousRx?.prescriptionVersion && (
-                  <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono font-bold text-[10px]">
+                  <bdi dir="ltr" className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono font-bold text-[10px]">
                     {previousRx.prescriptionVersion}
-                  </span>
+                  </bdi>
                 )}
               </div>
               {previousRx ? (
                 <>
                   <p className="font-bold text-slate-900 dark:text-slate-50">
-                    {previousRx.doctorOrLabInfo.clinicOrLabName} ({previousRx.doctorOrLabInfo.date})
+                    <bdi dir="ltr">{previousRx.doctorOrLabInfo.clinicOrLabName} ({previousRx.doctorOrLabInfo.date})</bdi>
                   </p>
                   <p className="text-slate-600 dark:text-slate-300 mt-1">
-                    {(previousRx.medicines || []).map((m) => `${m.name} ${m.strength}`).join(", ") || "No meds"}
+                    <bdi dir="ltr">{(previousRx.medicines || []).map((m) => `${m.name} ${m.strength}`).join(", ") || t.history.noMeds}</bdi>
                   </p>
                 </>
               ) : (
                 <p className="text-slate-600 dark:text-slate-300">
-                  Baseline DB Active Meds: <strong>Glucophage 500mg, Loprin 75mg</strong>
+                  <bdi dir="ltr">Glucophage 500mg, Loprin 75mg</bdi>
                 </p>
               )}
             </div>
@@ -100,19 +102,19 @@ export const HistoryView: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-teal-50/60 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/70">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
-                  Current Latest Prescription
+                  {t.history.currentRxLabel}
                 </span>
                 {latestRx.prescriptionVersion && (
-                  <span className="px-2 py-0.5 rounded bg-teal-700 text-white font-mono font-bold text-[10px]">
+                  <bdi dir="ltr" className="px-2 py-0.5 rounded bg-teal-700 text-white font-mono font-bold text-[10px]">
                     {latestRx.prescriptionVersion}
-                  </span>
+                  </bdi>
                 )}
               </div>
               <p className="font-bold text-slate-900 dark:text-slate-50">
-                {latestRx.doctorOrLabInfo.clinicOrLabName} ({latestRx.doctorOrLabInfo.date})
+                <bdi dir="ltr">{latestRx.doctorOrLabInfo.clinicOrLabName} ({latestRx.doctorOrLabInfo.date})</bdi>
               </p>
               <p className="text-slate-700 dark:text-slate-200 mt-1">
-                {(latestRx.medicines || []).map((m) => `${m.name} ${m.strength}`).join(", ") || "No meds"}
+                <bdi dir="ltr">{(latestRx.medicines || []).map((m) => `${m.name} ${m.strength}`).join(", ") || t.history.noMeds}</bdi>
               </p>
             </div>
           </div>
@@ -124,7 +126,7 @@ export const HistoryView: React.FC = () => {
         <div className="lg:col-span-4 relative space-y-4">
           {records.length === 0 ? (
             <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 text-center text-slate-500 dark:text-slate-400 text-sm">
-              No medical records saved yet.
+              {t.history.noRecords}
             </div>
           ) : (
             records.map((rec, index) => {
@@ -172,7 +174,7 @@ export const HistoryView: React.FC = () => {
                           </span>
                         )}
                         <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
-                          {isRx ? "Prescription" : "Lab Report"}
+                          {isRx ? t.history.prescriptionLabel : t.history.labReportLabel}
                         </span>
                       </div>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
@@ -198,18 +200,18 @@ export const HistoryView: React.FC = () => {
                       >
                         {isApproved ? (
                           <>
-                            <ShieldCheck className="w-3 h-3" /> Verification Completed
+                            <ShieldCheck className="w-3 h-3" /> {t.results.verificationCompleted}
                           </>
                         ) : (
                           <>
-                            <AlertTriangle className="w-3 h-3" /> Verification Pending
+                            <AlertTriangle className="w-3 h-3" /> {t.results.verificationPending}
                           </>
                         )}
                       </span>
 
                       {rec.interactions && rec.interactions.length > 0 && (
                         <span className="text-[10px] font-bold text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-800/70">
-                          {rec.interactions.length} Alert(s)
+                          {t.queue.alertsCount(rec.interactions.length)}
                         </span>
                       )}
                     </div>
@@ -261,7 +263,7 @@ export const HistoryView: React.FC = () => {
             />
           ) : (
             <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-12 border border-slate-200 dark:border-slate-800 text-center text-slate-400 dark:text-slate-500">
-              Select a timeline record from the left to inspect its full clinical analysis.
+              {t.history.selectPrompt}
             </div>
           )}
         </div>

@@ -337,7 +337,7 @@ export const ImpactView: React.FC = () => {
               </h3>
             </div>
             <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-2">
-              <li>• Maps meds to Subah, Dopehar, Shaam, Raat DB slots</li>
+              <li>• Maps meds to Morning, Afternoon, Evening &amp; Night DB slots</li>
               <li>• Voice-to-Action tool triggers in Urdu, Roman Urdu &amp; EN</li>
               <li>• 1-Click Family/ER Emergency Alert Card + Print Chart</li>
               <li>• Flagship Dark Mode &amp; Elderly Large Text modes</li>

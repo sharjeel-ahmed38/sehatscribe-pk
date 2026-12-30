@@ -59,6 +59,7 @@ export interface UiTranslations {
     disclaimerText: string;
     recordsAndHistoryBtn: string;
     impactAndArchBtn: string;
+    impactShort: string;
   };
   caregiverBanner: {
     badge: string;
@@ -246,6 +247,7 @@ export interface UiTranslations {
     crossVisitLabContext: string;
     noLabContext: string;
     noDiffMeds: string;
+    versionsAvailable: (count: number) => string;
   };
   patients: {
     title: string;
@@ -274,6 +276,22 @@ export interface UiTranslations {
     activeMedsTitle: string;
     timelineTitle: string;
     noTimelineRecords: string;
+    conditionsCardTitle: string;
+    allergiesCardTitle: string;
+    emergencyCardTitle: string;
+    pregnantBadge: string;
+    renalBadge: string;
+    hepaticBadge: string;
+    pregnancyPrecautionsBadge: string;
+    renalWatchBadge: string;
+    ageSummary: (age: number) => string;
+    medCountBadge: (count: number) => string;
+    allergyCountBadge: (count: number) => string;
+    genderOptions: {
+      female: string;
+      male: string;
+      other: string;
+    };
     pregnancyOptions: {
       none: string;
       pregnant: string;
@@ -290,6 +308,20 @@ export interface UiTranslations {
     noTrendData: string;
     latestValueLabel: string;
     changeFromPrior: string;
+    dateTooltipPrefix: string;
+  };
+  history: {
+    badge: string;
+    subtitle: string;
+    recordCount: (count: number) => string;
+    snapshotTitle: string;
+    previousRxLabel: string;
+    currentRxLabel: string;
+    noRecords: string;
+    prescriptionLabel: string;
+    labReportLabel: string;
+    selectPrompt: string;
+    noMeds: string;
   };
   analytics: {
     title: string;
@@ -382,6 +414,7 @@ const EN_TRANSLATIONS: UiTranslations = {
       "Assistive AI scribe — always confirm prescription changes with a licensed physician or pharmacist.",
     recordsAndHistoryBtn: "Records & History",
     impactAndArchBtn: "Impact & Architecture",
+    impactShort: "Impact",
   },
   caregiverBanner: {
     badge: "Caregiver Family Command View",
@@ -418,10 +451,10 @@ const EN_TRANSLATIONS: UiTranslations = {
     takenBadge: "Taken ✓",
     pendingBadge: "Pending",
     slots: {
-      subah: { name: "Morning (Subah)", time: "8:00 AM – 10:00 AM" },
-      dopehar: { name: "Afternoon (Dopehar)", time: "1:00 PM – 2:30 PM" },
-      shaam: { name: "Evening (Shaam)", time: "5:00 PM – 6:30 PM" },
-      raat: { name: "Night (Raat)", time: "8:30 PM – 10:00 PM" },
+      subah: { name: "Morning", time: "8:00 AM – 10:00 AM" },
+      dopehar: { name: "Afternoon", time: "1:00 PM – 2:30 PM" },
+      shaam: { name: "Evening", time: "5:00 PM – 6:30 PM" },
+      raat: { name: "Night", time: "8:30 PM – 10:00 PM" },
     },
   },
   upload: {
@@ -501,8 +534,8 @@ const EN_TRANSLATIONS: UiTranslations = {
     evidenceReasoning: "Evidence-Based Reasoning",
     verifyEditMedicine: "Verify / Edit Medicine",
     listenLabel: "Listen",
-    beforeFood: "Before Food (Khali Pait)",
-    afterFood: "After Food (Khanay ke Baad)",
+    beforeFood: "Before Food",
+    afterFood: "After Food",
     instructionsLabel: "Instructions",
   },
   queue: {
@@ -552,7 +585,7 @@ const EN_TRANSLATIONS: UiTranslations = {
     loadingHistory: "Loading saved conversation history...",
     actionLabel: "Action:",
     audioReadout: "Audio Readout",
-    listenSuniye: "Listen / Suniye",
+    listenSuniye: "Listen",
     thinking: "Checking patient record & clinical agent...",
     quickLabel: "Quick:",
     inputPlaceholder: "Ask question or command (e.g. Mark night dose taken)...",
@@ -585,11 +618,12 @@ const EN_TRANSLATIONS: UiTranslations = {
     crossVisitLabContext: "Cross-Visit Lab Context",
     noLabContext: "No recent lab biomarkers recorded for this patient yet.",
     noDiffMeds: "No medicines recorded in the selected versions.",
+    versionsAvailable: (count) => `${count} version${count === 1 ? "" : "s"} available`,
   },
   patients: {
-    title: "Patient Medical Profiles & Longitudinal Timeline",
+    title: "Complete Patient Medical Profiles & Timeline",
     subtitle:
-      "Manage Pakistani patient demographics, chronic conditions, pregnancy/organ precautions, emergency contacts, and medical records.",
+      "Manage patient demographics, chronic conditions, pregnancy/organ precautions, emergency contacts, and medical records.",
     searchPlaceholder: "Search by patient name, condition, allergy, or medicine...",
     registerBtn: "+ Register New Patient",
     cancelRegister: "Close Registration Form",
@@ -615,6 +649,22 @@ const EN_TRANSLATIONS: UiTranslations = {
     activeMedsTitle: "Active Prescriptions & Medications",
     timelineTitle: "Chronological Prescription & Lab Timeline",
     noTimelineRecords: "No prescriptions or lab reports recorded for this patient yet.",
+    conditionsCardTitle: "Conditions",
+    allergiesCardTitle: "Allergies",
+    emergencyCardTitle: "Emergency & Precautions",
+    pregnantBadge: "Pregnant",
+    renalBadge: "Renal Flag",
+    hepaticBadge: "Hepatic Flag",
+    pregnancyPrecautionsBadge: "Pregnancy Precautions Active",
+    renalWatchBadge: "Renal Dosing Watch",
+    ageSummary: (age) => `Age ${age}y`,
+    medCountBadge: (count) => `${count} ${count === 1 ? "Med" : "Meds"}`,
+    allergyCountBadge: (count) => `${count} ${count === 1 ? "Allergy" : "Allergies"}`,
+    genderOptions: {
+      female: "Female",
+      male: "Male",
+      other: "Other",
+    },
     pregnancyOptions: {
       none: "Not Pregnant",
       pregnant: "Pregnant (Caution Rules Active)",
@@ -623,7 +673,7 @@ const EN_TRANSLATIONS: UiTranslations = {
     },
   },
   labs: {
-    trendsTitle: "Biomarker Trend Explorer (Historical vs. Latest)",
+    trendsTitle: "Lab Reports Trend Chart (Previous vs. Latest)",
     trendsSubtitle:
       "Compare lab readings chronologically using the exact printed laboratory reference ranges.",
     labRefLabel: "Printed Lab Ref Range",
@@ -633,6 +683,21 @@ const EN_TRANSLATIONS: UiTranslations = {
     noTrendData: "Upload or analyze 1+ lab report to visualize biomarker trends.",
     latestValueLabel: "Latest Reading",
     changeFromPrior: "vs. prior visit",
+    dateTooltipPrefix: "Date:",
+  },
+  history: {
+    badge: "Chronological Prescription Timeline",
+    subtitle:
+      "Versioned vertical timeline showing v1/v2/v3 history, dosage/frequency diffs, verification badges & full clinical reports.",
+    recordCount: (count) => `${count} Record${count === 1 ? "" : "s"}`,
+    snapshotTitle: "Past vs. Current Prescription Snapshot",
+    previousRxLabel: "Previous Prescription / Baseline",
+    currentRxLabel: "Current Latest Prescription",
+    noRecords: "No medical records saved yet.",
+    prescriptionLabel: "Prescription",
+    labReportLabel: "Lab Report",
+    selectPrompt: "Select a timeline record from the left to inspect its full clinical analysis.",
+    noMeds: "No medicines recorded",
   },
   analytics: {
     title: "Clinical Safety & Verification Analytics",
@@ -717,6 +782,7 @@ const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
     crossVisitLabContext: "Lab Report Ka Pas-e-Manzar",
     noLabContext: "Is mareez ki koi haliya lab report record nahi hui.",
     noDiffMeds: "Muntakhab versions mein koi dawai nahi mili.",
+    versionsAvailable: (count) => `${count} version${count === 1 ? "" : "s"} dastiyab`,
   },
   patients: {
     ...EN_TRANSLATIONS.patients,
@@ -734,6 +800,9 @@ const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
     ...EN_TRANSLATIONS.analytics,
     title: "Clinical Safety aur Verification Analytics",
     exportCsvBtn: "Clinical Dataset Export Karein (CSV)",
+  },
+  history: {
+    ...EN_TRANSLATIONS.history,
   },
 };
 
@@ -802,6 +871,7 @@ const URDU_TRANSLATIONS: UiTranslations = {
       "یہ اے آئی معاون نظام ہے — دوا میں کسی بھی تبدیلی سے پہلے مستند ڈاکٹر یا فارماسسٹ سے تصدیق ضرور کریں۔",
     recordsAndHistoryBtn: "ریکارڈز اور تاریخ",
     impactAndArchBtn: "کارکردگی اور آرکیٹیکچر",
+    impactShort: "کارکردگی",
   },
   caregiverBanner: {
     badge: "خاندانی نگہداشت کمانڈ ویو",
@@ -1005,6 +1075,7 @@ const URDU_TRANSLATIONS: UiTranslations = {
     crossVisitLabContext: "مختلف وزٹس کی لیب رپورٹس کا حوالہ",
     noLabContext: "اس مریض کی کوئی حالیہ لیب رپورٹ ریکارڈ میں موجود نہیں۔",
     noDiffMeds: "منتخب کردہ ورژنز میں کوئی دوا درج نہیں ہے۔",
+    versionsAvailable: (count) => `${count} ورژنز دستیاب ہیں`,
   },
   patients: {
     title: "مریضوں کے مکمل طبی پروفائلز اور ریکارڈ ٹائم لائن",
@@ -1025,8 +1096,8 @@ const URDU_TRANSLATIONS: UiTranslations = {
     genderLabel: "جنس",
     relationshipLabel: "رشتہ",
     pregnancyLabel: "حمل یا رضاعت کی صورتحال",
-    renalFlag: "گردوں کی کمزوری (CKD / Renal Flag)",
-    hepaticFlag: "جگر کی بیماری (Hepatic Flag)",
+    renalFlag: "گردوں کی کمزوری (گردوں کی احتیاط)",
+    hepaticFlag: "جگر کی بیماری (جگر کی احتیاط)",
     conditionsLabel: "طبی امراض (کوما سے الگ کریں)",
     allergiesLabel: "الرجی (کوما سے الگ کریں)",
     emergencyNameLabel: "ہنگامی رابطہ شخص کا نام",
@@ -1035,6 +1106,22 @@ const URDU_TRANSLATIONS: UiTranslations = {
     activeMedsTitle: "موجودہ فعال ادویات",
     timelineTitle: "نسخوں اور لیب رپورٹس کی تاریخی ٹائم لائن",
     noTimelineRecords: "اس مریض کا کوئی نسخہ یا لیب رپورٹ ابھی تک موجود نہیں۔",
+    conditionsCardTitle: "امراض / طبی کیفیت",
+    allergiesCardTitle: "الرجی",
+    emergencyCardTitle: "ہنگامی رابطہ اور احتیاط",
+    pregnantBadge: "حاملہ",
+    renalBadge: "گردوں کی احتیاط",
+    hepaticBadge: "جگر کی احتیاط",
+    pregnancyPrecautionsBadge: "دورانِ حمل حفاظتی اصول فعال",
+    renalWatchBadge: "گردوں کی خوراک کی نگرانی",
+    ageSummary: (age) => `عمر ${age} سال`,
+    medCountBadge: (count) => `${count} ${count === 1 ? "دوا" : "ادویات"}`,
+    allergyCountBadge: (count) => `${count} الرجی`,
+    genderOptions: {
+      female: "خاتون",
+      male: "مرد",
+      other: "دیگر",
+    },
     pregnancyOptions: {
       none: "حمل نہیں",
       pregnant: "حاملہ (خصوصی حفاظتی قوانین فعال)",
@@ -1053,6 +1140,21 @@ const URDU_TRANSLATIONS: UiTranslations = {
     noTrendData: "رجحان دیکھنے کے لیے کم از کم ایک لیب رپورٹ اپ لوڈ کریں۔",
     latestValueLabel: "تازہ ترین نتیجہ",
     changeFromPrior: "پچھلے وزٹ کے مقابلے میں",
+    dateTooltipPrefix: "تاریخ:",
+  },
+  history: {
+    badge: "نسخوں کی تاریخی ٹائم لائن",
+    subtitle:
+      "مریض کے تمام پرانے اور نئے نسخے، خوراک کی تبدیلیاں، تصدیقی اسٹیٹس اور مکمل کلینیکل رپورٹس۔",
+    recordCount: (count) => `${count} ریکارڈز`,
+    snapshotTitle: "سابقہ اور موجودہ نسخے کا تقابلی جائزہ",
+    previousRxLabel: "سابقہ نسخہ / بنیادی ریکارڈ",
+    currentRxLabel: "تازہ ترین موجودہ نسخہ",
+    noRecords: "ابھی تک کوئی طبی ریکارڈ محفوظ نہیں ہوا۔",
+    prescriptionLabel: "نسخہ",
+    labReportLabel: "لیب رپورٹ",
+    selectPrompt: "مکمل تفصیل دیکھنے کے لیے بائیں جانب سے کسی ریکارڈ کا انتخاب کریں۔",
+    noMeds: "کوئی دوا درج نہیں",
   },
   analytics: {
     title: "کلینیکل سیفٹی اور تصدیقی تجزیات ڈیش بورڈ",
@@ -1106,4 +1208,39 @@ export function getLocalizedSeverity(severity: "HIGH" | "MEDIUM" | "LOW", langua
   if (severity === "HIGH") return t.severity.highRisk;
   if (severity === "MEDIUM") return t.severity.mediumRisk;
   return t.severity.lowRisk;
+}
+
+export function getLocalizedGender(
+  gender: "female" | "male" | "other",
+  language: Language
+): string {
+  const t = getTranslations(language);
+  return t.patients.genderOptions[gender] || gender;
+}
+
+const RELATIONSHIP_URDU_MAP: Record<string, string> = {
+  mother: "والدہ",
+  father: "والد",
+  "daughter-in-law": "بہو",
+  "grandson (pediatric)": "پوتا (بچوں کا مریض)",
+  grandson: "پوتا",
+  granddaughter: "پوتی",
+  "son (primary caregiver)": "بیٹا — بنیادی نگہداشت کنندہ",
+  son: "بیٹا",
+  daughter: "بیٹی",
+  husband: "شوہر",
+  wife: "اہلیہ",
+  spouse: "شریکِ حیات",
+  self: "خود",
+  child: "بچہ",
+  "family member": "خاندان کا فرد",
+  caregiver: "نگہداشت کنندہ",
+};
+
+export function getLocalizedRelationship(relationship: string, language: Language): string {
+  const clean = (relationship || "").trim();
+  if (!clean) return "";
+  if (language !== "urdu") return clean;
+  const mapped = RELATIONSHIP_URDU_MAP[clean.toLowerCase()];
+  return mapped || clean;
 }
