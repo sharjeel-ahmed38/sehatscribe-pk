@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { Send, Mic, MicOff, Bot, User, Sparkles, MessageSquare, Zap, AlertCircle } from "lucide-react";
+import { Send, Mic, MicOff, Bot, User, Sparkles, MessageSquare, Zap, AlertCircle, ShieldCheck } from "lucide-react";
 import { ChatMessage, Language } from "@/lib/types";
 import { TTSButton } from "./TTSButton";
 import { useAccessibility } from "@/lib/accessibilityContext";
@@ -235,6 +235,12 @@ export const FollowUpChat: React.FC<FollowUpChatProps> = ({ patientId, documentC
         <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 font-semibold border border-teal-200 dark:border-teal-800/80 shrink-0">
           {t.chat.toolBadge}
         </span>
+      </div>
+
+      {/* Persistent CDS Disclaimer Badge */}
+      <div className="px-5 py-2 bg-slate-50 dark:bg-[#0B1120] border-b border-[#E2E8F0] dark:border-[#1E293B] text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-2 shrink-0 text-start">
+        <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 shrink-0" />
+        <span className="leading-snug">{t.cds.disclaimerBadge}</span>
       </div>
 
       {/* Scrollable Message Stream */}

@@ -52,11 +52,13 @@ export const DbPostSchema = z.discriminatedUnion("action", [
     medicineIndex: z.number().int().min(0).max(100),
     newName: z.string().trim().min(1).max(140),
     newStrength: z.string().trim().max(80).optional().default(""),
+    clinicalNote: z.string().trim().max(400).optional(),
   }),
   z.object({
     action: z.literal("approveRecord"),
     patientId: z.string().trim().min(1).max(100).default("patient-ammi-salma"),
     recordId: z.string().trim().min(1).max(120),
     reviewerName: z.string().trim().min(2).max(100).optional(),
+    clinicalNote: z.string().trim().max(400).optional(),
   }),
 ]);

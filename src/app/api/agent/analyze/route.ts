@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AgentTools, GeminiJsonSyntaxError } from "@/lib/agentTools";
 import { SehatDatabase } from "@/lib/db";
+import { computeBiomarkerReviewFlags, computeMedicineReviewFlags } from "@/lib/cds";
 import { calculateGeminiCost, formatActionableGeminiError, isRateLimitedFailure } from "@/lib/gemini";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 import { BuiltinSampleId, getCachedSampleExtraction, RATE_LIMIT_BADGE_TEXT } from "@/lib/sampleFallback";
@@ -377,15 +378,46 @@ export async function POST(req: NextRequest) {
           ...(isCachedFallback ? { isCachedFallback: true, fallbackNotice } : {})
         };
 
-        const validation = validateExtractedDocument(extractedDoc);
+        const enrichedMedicines = (extractedDoc.medicines || []).map((med) => {
+          const flags = computeMedicineReviewFlags(med, detectedInteractions);
+          return {
+            ...med,
+            confidenceLevel: flags.confidenceLevel,
+            requiresPharmacistReview: flags.requiresPharmacistReview
+          };
+        });
+
+        const enrichedBiomarkers = (extractedDoc.biomarkers || []).map((bio) => {
+          const flags = computeBiomarkerReviewFlags(bio);
+          return {
+            ...bio,
+            confidence: flags.confidence,
+            confidenceLevel: flags.confidenceLevel,
+            requiresPharmacistReview: flags.requiresPharmacistReview
+          };
+        });
+
+        const validation = validateExtractedDocument({
+          ...extractedDoc,
+          medicines: enrichedMedicines,
+          biomarkers: enrichedBiomarkers
+        });
         const prescriptionVersion =
           extractedDoc.documentType === "prescription"
             ? await SehatDatabase.getNextPrescriptionVersion(patientId)
             : undefined;
 
-        const hasUncertainConfidence = (extractedDoc.medicines || []).some((m) => (m.confidence ?? 95) < 85);
+        const hasUncertainConfidence = enrichedMedicines.some(
+          (m) => (m.confidence ?? 95) < 85 || m.confidenceLevel === "low" || m.requiresPharmacistReview
+        );
+        const hasFlaggedBiomarkers = enrichedBiomarkers.some(
+          (b) => b.requiresPharmacistReview || b.confidenceLevel === "low"
+        );
         const needsVerification =
-          hasUncertainConfidence || detectedInteractions.length > 0 || validation.status === "needs_review";
+          hasUncertainConfidence ||
+          hasFlaggedBiomarkers ||
+          detectedInteractions.length > 0 ||
+          validation.status === "needs_review";
 
         const finalRecord: DocumentAnalysisResult = {
           id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -397,8 +429,8 @@ export async function POST(req: NextRequest) {
             specialty: "General Medicine",
             date: new Date().toISOString().split("T")[0]
           },
-          medicines: extractedDoc.medicines || [],
-          biomarkers: extractedDoc.biomarkers || [],
+          medicines: enrichedMedicines,
+          biomarkers: enrichedBiomarkers,
           interactions: detectedInteractions,
           generics: genericMatches.generics,
           redFlags: triage.redFlags,
@@ -414,7 +446,8 @@ export async function POST(req: NextRequest) {
           pharmacistReview: {
             status: needsVerification ? "pending_review" : "approved",
             ...(needsVerification ? {} : { reviewedAt: new Date().toISOString(), reviewedBy: "Auto-Verified (High Confidence)" })
-          }
+          },
+          auditTrail: []
         };
 
         if (streamClosed) {

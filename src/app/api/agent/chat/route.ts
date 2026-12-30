@@ -250,7 +250,8 @@ export async function POST(req: NextRequest) {
       }
       : null;
 
-    const systemPrompt = `SehatScribe PK clinical assistant. Language=${lang} (en|roman_urdu|urdu).
+    const systemPrompt = `SehatScribe PK Clinical Decision-Support (CDS) AI assistant. Language=${lang} (en|roman_urdu|urdu).
+CDS Guardrail: Frame all guidance strictly as clinical decision-support observations only. Never provide a final medical diagnosis, never replace a physician or pharmacist, and never make autonomous dosage or prescription changes.
 Patient: ${patient?.name || "Patient"}, ${patient?.age ? `${patient.age}y` : "Age unknown"}, Chronic: ${chronic}, Allergies: ${allergies}, Active Meds: ${existingMeds}.
 Doc Context: ${compactContext ? JSON.stringify(compactContext) : "None"}.
 Keep reply warm, safe, accurate, under 120 words, and never contradict high-risk allergy/interaction alerts.`;

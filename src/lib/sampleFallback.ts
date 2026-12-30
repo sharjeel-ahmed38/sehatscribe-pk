@@ -24,6 +24,8 @@ const SAMPLE_1_RX_DOCUMENT: Partial<DocumentAnalysisResult> = {
       foodTiming: "after_food",
       slots: ["subah", "raat"],
       confidence: 96,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
       instructions: {
         en: "Take 1 tablet twice daily after breakfast and dinner for 5 days.",
         roman_urdu: "Subah aur raat khane ke baad 1 goli 5 din tak lein.",
@@ -39,6 +41,8 @@ const SAMPLE_1_RX_DOCUMENT: Partial<DocumentAnalysisResult> = {
       foodTiming: "before_food",
       slots: ["subah"],
       confidence: 95,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
       instructions: {
         en: "Take 1 capsule 30 minutes before breakfast daily for 14 days to protect the stomach.",
         roman_urdu: "Subah nashtay se 30 minute pehle khali pait 1 capsule 14 din tak lein.",
@@ -54,6 +58,8 @@ const SAMPLE_1_RX_DOCUMENT: Partial<DocumentAnalysisResult> = {
       foodTiming: "after_food",
       slots: ["subah", "dopehar", "raat"],
       confidence: 81,
+      confidenceLevel: "low",
+      requiresPharmacistReview: true,
       instructions: {
         en: "Handwritten dosage requires pharmacist verification: 1 tablet three times daily after meals for joint pain (Hold if taking Loprin/Aspirin).",
         roman_urdu: "Dard ke liye 1 goli subah, dopehar, raat khane ke baad — magar Loprin ke sath doktor se mashwara zaroori hai.",
@@ -87,6 +93,9 @@ const SAMPLE_2_LAB_DOCUMENT: Partial<DocumentAnalysisResult> = {
       normalMin: 4.0,
       normalMax: 5.7,
       status: "Critical",
+      confidence: 95,
+      confidenceLevel: "high",
+      requiresPharmacistReview: true,
       interpretation: {
         en: "Markedly elevated 3-month average blood sugar (8.6% vs target <7.0%). Consult diabetologist to review Glucophage dosing.",
         roman_urdu: "3 mahinon ki ausat sugar 8.6% hai jo kafi zyada hai. Diabetologist se Glucophage ki miqdar par mashwara karein.",
@@ -100,6 +109,9 @@ const SAMPLE_2_LAB_DOCUMENT: Partial<DocumentAnalysisResult> = {
       normalMin: 70,
       normalMax: 100,
       status: "High",
+      confidence: 96,
+      confidenceLevel: "high",
+      requiresPharmacistReview: true,
       interpretation: {
         en: "Elevated fasting blood glucose (192 mg/dL).",
         roman_urdu: "Khali pait blood sugar 192 mg/dL hai jo normal (100) se zyada hai.",
@@ -113,6 +125,9 @@ const SAMPLE_2_LAB_DOCUMENT: Partial<DocumentAnalysisResult> = {
       normalMin: 70,
       normalMax: 126,
       status: "High",
+      confidence: 96,
+      confidenceLevel: "high",
+      requiresPharmacistReview: true,
       interpretation: {
         en: "Elevated estimated average glucose corresponding to HbA1c 8.6%.",
         roman_urdu: "Ausat glucose 200 mg/dL hai jo barhi hui sugar ko zahir karta hai.",
@@ -126,6 +141,9 @@ const SAMPLE_2_LAB_DOCUMENT: Partial<DocumentAnalysisResult> = {
       normalMin: 12.0,
       normalMax: 15.5,
       status: "Low",
+      confidence: 94,
+      confidenceLevel: "high",
+      requiresPharmacistReview: true,
       interpretation: {
         en: "Low hemoglobin (9.6 g/dL) indicating moderate anemia requiring clinical correlation and iron/ferritin follow-up.",
         roman_urdu: "Khoon ki kami (Hemoglobin 9.6 g/dL) hai; doctor se iron aur khoon ke test ka poochiye.",
@@ -139,6 +157,9 @@ const SAMPLE_2_LAB_DOCUMENT: Partial<DocumentAnalysisResult> = {
       normalMin: 4.2,
       normalMax: 5.4,
       status: "Low",
+      confidence: 94,
+      confidenceLevel: "high",
+      requiresPharmacistReview: true,
       interpretation: {
         en: "Mildly reduced red blood cell count.",
         roman_urdu: "Red blood cells (RBC) ki tadad mamool se thori kam hai.",
@@ -152,6 +173,9 @@ const SAMPLE_2_LAB_DOCUMENT: Partial<DocumentAnalysisResult> = {
       normalMin: 0.6,
       normalMax: 1.2,
       status: "Normal",
+      confidence: 97,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
       interpretation: {
         en: "Normal kidney filtration marker (0.9 mg/dL).",
         roman_urdu: "Gurdon ka test (Creatinine 0.9) bilkul normal hai.",

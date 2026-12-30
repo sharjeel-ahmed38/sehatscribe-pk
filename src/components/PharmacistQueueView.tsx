@@ -11,11 +11,15 @@ import {
   ClipboardList,
   ShieldAlert,
   Printer,
-  ShieldCheck
+  ShieldCheck,
+  Lock,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { ClinicalAuditLogEntry, DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
+import { computeMedicineReviewFlags, isMedicineVerificationLocked } from "@/lib/cds";
 import { getLocalizedRole, getTranslations } from "@/lib/i18n";
 import { openPrintableClinicalReport } from "@/lib/reportGenerator";
 
@@ -31,6 +35,9 @@ export const PharmacistQueueView: React.FC = () => {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editStrength, setEditStrength] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [signOffNotes, setSignOffNotes] = useState<Record<string, string>>({});
+  const [openAuditIds, setOpenAuditIds] = useState<Record<string, boolean>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -80,8 +87,8 @@ export const PharmacistQueueView: React.FC = () => {
     const message = isAuthError
       ? serverMsg || "Unauthorized: Switch to the Pharmacist Demo Role to verify or approve prescriptions."
       : isNotFound
-        ? serverMsg || "Record or medicine entry was not found (404). Refreshing queue."
-        : serverMsg || `${fallbackMsg} (HTTP ${status})`;
+      ? serverMsg || "Record or medicine entry was not found (404). Refreshing queue."
+      : serverMsg || `${fallbackMsg} (HTTP ${status})`;
 
     setErrorMessage(message);
     showToast({
@@ -89,16 +96,16 @@ export const PharmacistQueueView: React.FC = () => {
       title: isAuthError
         ? "Pharmacist Role Required"
         : isNotFound
-          ? "Record Not Found"
-          : status >= 500
-            ? "Server Error"
-            : "Verification Failed",
+        ? "Record Not Found"
+        : status >= 500
+        ? "Server Error"
+        : "Verification Failed",
       message,
       ...(isAuthError && role !== "pharmacist"
         ? {
-          actionLabel: t.queue.switchToPharmacist,
-          onAction: () => setRole("pharmacist")
-        }
+            actionLabel: t.queue.switchToPharmacist,
+            onAction: () => setRole("pharmacist")
+          }
         : {})
     });
 
@@ -130,7 +137,8 @@ export const PharmacistQueueView: React.FC = () => {
           recordId,
           medicineIndex: medIndex,
           newName: editName.trim(),
-          newStrength: editStrength.trim()
+          newStrength: editStrength.trim(),
+          ...(editNote.trim() ? { clinicalNote: editNote.trim() } : {})
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -141,7 +149,9 @@ export const PharmacistQueueView: React.FC = () => {
       setRecords((prev) => prev.map((r) => (r.id === recordId ? data.record : r)));
       if (data.auditLogs) setAuditLogs(data.auditLogs);
       setEditingKey(null);
-      const successMsg = "Medicine updated, safety checks re-executed, and logged to Clinical Audit Log.";
+      setEditNote("");
+      setOpenAuditIds((prev) => ({ ...prev, [recordId]: true }));
+      const successMsg = "Medicine updated, safety checks re-executed, and logged to immutable Clinical Audit Trail.";
       setStatusMessage(successMsg);
       showToast({ variant: "success", title: t.queue.verifiedStatus, message: successMsg });
     } catch (err) {
@@ -158,6 +168,7 @@ export const PharmacistQueueView: React.FC = () => {
     setBusyId(recordId);
     setStatusMessage(null);
     setErrorMessage(null);
+    const note = signOffNotes[recordId]?.trim();
     try {
       const res = await fetch("/api/db", {
         method: "POST",
@@ -166,7 +177,8 @@ export const PharmacistQueueView: React.FC = () => {
           action: "approveRecord",
           patientId: activePatientId,
           recordId,
-          reviewerName: "Dr. Ayesha Khan, PharmD"
+          reviewerName: "Dr. Ayesha Khan, PharmD",
+          ...(note ? { clinicalNote: note } : {})
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -176,6 +188,8 @@ export const PharmacistQueueView: React.FC = () => {
       }
       setRecords((prev) => prev.map((r) => (r.id === recordId ? data.record : r)));
       if (data.auditLogs) setAuditLogs(data.auditLogs);
+      setSignOffNotes((prev) => ({ ...prev, [recordId]: "" }));
+      setOpenAuditIds((prev) => ({ ...prev, [recordId]: true }));
       const successMsg = `Record ${recordId} approved & signed off.`;
       setStatusMessage(successMsg);
       showToast({ variant: "success", title: t.queue.verifiedStatus, message: successMsg });
@@ -186,6 +200,19 @@ export const PharmacistQueueView: React.FC = () => {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const getRecordAuditTrail = (rec: DocumentAnalysisResult): ClinicalAuditLogEntry[] => {
+    const map = new Map<string, ClinicalAuditLogEntry>();
+    for (const item of [
+      ...(rec.auditTrail || []),
+      ...auditLogs.filter((l) => l.recordId === rec.id)
+    ]) {
+      map.set(item.id, item);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
   };
 
   const rxRecords = records.filter(
@@ -203,13 +230,17 @@ export const PharmacistQueueView: React.FC = () => {
             <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border border-teal-200 dark:border-teal-800/80 shrink-0">
               <Stethoscope className="w-5 h-5" />
             </div>
-            <div>
+            <div className="space-y-1">
               <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
                 {t.queue.title}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                 {t.queue.subtitle}
               </p>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] text-[11px] text-slate-600 dark:text-slate-300">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 shrink-0" />
+                <span>{t.cds.disclaimerBadge}</span>
+              </div>
             </div>
           </div>
 
@@ -262,6 +293,8 @@ export const PharmacistQueueView: React.FC = () => {
             {rxRecords.map((rec) => {
               const isApproved = rec.pharmacistReview?.status === "approved";
               const alertCount = rec.interactions?.length || 0;
+              const recordAuditTrail = getRecordAuditTrail(rec);
+              const isAuditOpen = Boolean(openAuditIds[rec.id]);
 
               return (
                 <article
@@ -286,12 +319,14 @@ export const PharmacistQueueView: React.FC = () => {
                           </bdi>
                         </h3>
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${isApproved
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70"
-                            : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-900/70"
-                            }`}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            isApproved
+                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70"
+                              : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-900/70"
+                          }`}
                         >
-                          {isApproved ? t.queue.verifiedStatus : t.queue.pendingStatus}
+                          {!isApproved && <Lock className="w-3 h-3 shrink-0" />}
+                          <span>{isApproved ? t.queue.verifiedStatus : t.cds.pendingPharmacistLock}</span>
                         </span>
                         {alertCount > 0 && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/70">
@@ -311,7 +346,12 @@ export const PharmacistQueueView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          const outcome = openPrintableClinicalReport(rec, patient, schedules);
+                          const outcome = openPrintableClinicalReport(
+                            rec,
+                            patient,
+                            schedules,
+                            recordAuditTrail
+                          );
                           if (outcome.popupBlocked) {
                             showToast({
                               variant: "warning",
@@ -340,21 +380,37 @@ export const PharmacistQueueView: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Medicine Verification Rows with Inline Edit Forms */}
+                  {!isApproved && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={signOffNotes[rec.id] || ""}
+                        onChange={(e) =>
+                          setSignOffNotes((prev) => ({ ...prev, [rec.id]: e.target.value }))
+                        }
+                        placeholder={t.cds.signOffNotePlaceholder}
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/25"
+                      />
+                    </div>
+                  )}
+
+                  {/* Medicine Verification Rows with HITL Lock Gating & Inline Edit Forms */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {(rec.medicines || []).map((med, idx) => {
                       const conf = med.confidence ?? 95;
-                      const needsAttention = conf < 85;
+                      const flags = computeMedicineReviewFlags(med, rec.interactions);
+                      const isLocked = isMedicineVerificationLocked(med, rec);
                       const key = `${rec.id}-${idx}`;
                       const isEditing = editingKey === key;
 
                       return (
                         <div
                           key={med.id || idx}
-                          className={`p-4 rounded-xl border bg-white dark:bg-[#111827] space-y-2.5 ${needsAttention
-                            ? "border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/70 dark:ring-amber-900/50"
-                            : "border-[#E2E8F0] dark:border-[#1E293B]"
-                            }`}
+                          className={`p-4 rounded-xl border bg-white dark:bg-[#111827] space-y-2.5 ${
+                            isLocked
+                              ? "border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/70 dark:ring-amber-900/50"
+                              : "border-[#E2E8F0] dark:border-[#1E293B]"
+                          }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -365,16 +421,22 @@ export const PharmacistQueueView: React.FC = () => {
                                 >
                                   {med.name} {med.strength}
                                 </bdi>
-                                <bdi
-                                  dir="ltr"
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border inline-flex items-center gap-1 ${needsAttention
-                                    ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-900/70"
-                                    : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70"
-                                    }`}
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border inline-flex items-center gap-1 ${
+                                    flags.confidenceLevel === "low"
+                                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-900/70"
+                                      : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70"
+                                  }`}
                                 >
-                                  {needsAttention && <AlertTriangle className="w-3 h-3" />}
-                                  {conf}%
-                                </bdi>
+                                  <span>{t.cds.confidenceLevelLabels[flags.confidenceLevel]}</span>
+                                  <bdi dir="ltr">({conf}%)</bdi>
+                                </span>
+                                {isLocked && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800">
+                                    <Lock className="w-3 h-3 shrink-0" />
+                                    <span>{t.cds.pendingPharmacistLock}</span>
+                                  </span>
+                                )}
                               </div>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                                 <bdi dir="ltr">{med.frequency}</bdi>
@@ -387,10 +449,12 @@ export const PharmacistQueueView: React.FC = () => {
                               onClick={() => {
                                 if (isEditing) {
                                   setEditingKey(null);
+                                  setEditNote("");
                                 } else {
                                   setEditingKey(key);
                                   setEditName(med.name);
                                   setEditStrength(med.strength);
+                                  setEditNote("");
                                 }
                               }}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold border border-[#E2E8F0] dark:border-[#1E293B] transition-colors shrink-0"
@@ -420,6 +484,13 @@ export const PharmacistQueueView: React.FC = () => {
                                   placeholder={t.queue.strengthPlaceholder}
                                 />
                               </div>
+                              <input
+                                type="text"
+                                value={editNote}
+                                onChange={(e) => setEditNote(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/25"
+                                placeholder={t.cds.clinicalNotePlaceholder}
+                              />
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
@@ -432,7 +503,10 @@ export const PharmacistQueueView: React.FC = () => {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setEditingKey(null)}
+                                  onClick={() => {
+                                    setEditingKey(null);
+                                    setEditNote("");
+                                  }}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
                                 >
                                   <X className="w-3.5 h-3.5 shrink-0" />
@@ -465,6 +539,80 @@ export const PharmacistQueueView: React.FC = () => {
                       )}
                     </div>
                   )}
+
+                  {/* Collapsible Clinical Verification Audit Log per Prescription Record */}
+                  <div className="rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] overflow-hidden">
+                    <button
+                      type="button"
+                      data-compact-btn
+                      aria-expanded={isAuditOpen}
+                      onClick={() =>
+                        setOpenAuditIds((prev) => ({ ...prev, [rec.id]: !prev[rec.id] }))
+                      }
+                      className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <ClipboardList className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 shrink-0" />
+                        <span>{t.cds.auditTrailTitle}</span>
+                        <bdi
+                          dir="ltr"
+                          className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-100 dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] text-slate-600 dark:text-slate-300"
+                        >
+                          {recordAuditTrail.length}
+                        </bdi>
+                      </span>
+                      {isAuditOpen ? (
+                        <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                      )}
+                    </button>
+
+                    {isAuditOpen && (
+                      <div className="p-3.5 border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1120] space-y-2 text-xs">
+                        {recordAuditTrail.length === 0 ? (
+                          <p className="text-slate-500 dark:text-slate-400">
+                            {t.cds.noRecordAuditEntries}
+                          </p>
+                        ) : (
+                          recordAuditTrail.map((entry) => (
+                            <div
+                              key={entry.id}
+                              className="p-3 rounded-xl bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border border-teal-200 dark:border-teal-800/80 font-semibold text-[10px]">
+                                    {entry.action === "approved_signoff"
+                                      ? t.queue.signOffTag
+                                      : t.queue.medicineEditTag}
+                                  </span>
+                                  <bdi dir="ltr" className="font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                                    {entry.actorName || entry.actorRole} ({entry.actorRole})
+                                  </bdi>
+                                </div>
+                                <bdi dir="ltr" className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                  {new Date(entry.timestamp).toLocaleString()}
+                                </bdi>
+                              </div>
+                              {(entry.previousValue || entry.newValue) && (
+                                <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                                  <bdi dir="ltr">
+                                    {entry.previousValue || "—"} → {entry.newValue || "—"}
+                                  </bdi>
+                                </p>
+                              )}
+                              {entry.clinicalNote && (
+                                <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                                  <bdi dir="ltr">{entry.clinicalNote}</bdi>
+                                </p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </article>
               );
             })}

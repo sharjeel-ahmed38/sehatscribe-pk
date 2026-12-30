@@ -3,6 +3,11 @@ import { generateContentWithFallback, TokenUsageSummary } from "./gemini";
 import { getKarachiDateString, SehatDatabase } from "./db";
 import { validateExtractedDocument } from "./validation";
 import {
+  computeBiomarkerReviewFlags,
+  computeMedicineReviewFlags,
+  isRecordPendingPharmacistVerification
+} from "./cds";
+import {
   findPakistaniGenericsForMed,
   detectInteractions,
   detectAllergyConflicts,
@@ -74,48 +79,71 @@ function normalizeExtractedDocument(raw: Partial<DocumentAnalysisResult>): Parti
 
   const medicines = Array.isArray(raw.medicines)
     ? raw.medicines
-        .filter((m) => m && typeof m.name === "string" && m.name.trim().length > 0)
-        .map((med, idx) => {
-          const normalizedSlots = Array.from(
-            new Set((Array.isArray(med.slots) && med.slots.length > 0 ? med.slots : ["subah"]).map((slot) => normalizeSlot(String(slot))))
-          );
-          const enInstr = med.instructions?.en || `Take ${med.name} ${med.strength || ""} as directed.`.trim();
-          const numericConfidence = typeof med.confidence === "number" && !Number.isNaN(med.confidence) ? Math.min(100, Math.max(10, Math.round(med.confidence))) : 92;
-          return {
-            ...med,
-            id: med.id || `med-${idx + 1}`,
-            name: med.name.trim(),
-            strength: med.strength || "",
-            frequency: med.frequency || "As directed",
-            duration: med.duration || "As prescribed",
-            foodTiming: med.foodTiming || "after_food",
-            slots: normalizedSlots,
-            confidence: numericConfidence,
-            instructions: {
-              en: enInstr,
-              roman_urdu: med.instructions?.roman_urdu || enInstr,
-              urdu: med.instructions?.urdu || enInstr
-            }
-          };
-        })
+      .filter((m) => m && typeof m.name === "string" && m.name.trim().length > 0)
+      .map((med, idx) => {
+        const normalizedSlots = Array.from(
+          new Set((Array.isArray(med.slots) && med.slots.length > 0 ? med.slots : ["subah"]).map((slot) => normalizeSlot(String(slot))))
+        );
+        const enInstr = med.instructions?.en || `Take ${med.name} ${med.strength || ""} as directed.`.trim();
+        const numericConfidence =
+          typeof med.confidence === "number" && !Number.isNaN(med.confidence)
+            ? Math.min(100, Math.max(10, Math.round(med.confidence)))
+            : 92;
+        const cdsFlags = computeMedicineReviewFlags({
+          name: med.name.trim(),
+          confidence: numericConfidence,
+          confidenceLevel: med.confidenceLevel,
+          requiresPharmacistReview: med.requiresPharmacistReview
+        });
+        return {
+          ...med,
+          id: med.id || `med-${idx + 1}`,
+          name: med.name.trim(),
+          strength: med.strength || "",
+          frequency: med.frequency || "As directed",
+          duration: med.duration || "As prescribed",
+          foodTiming: med.foodTiming || "after_food",
+          slots: normalizedSlots,
+          confidence: numericConfidence,
+          confidenceLevel: cdsFlags.confidenceLevel,
+          requiresPharmacistReview: cdsFlags.requiresPharmacistReview,
+          instructions: {
+            en: enInstr,
+            roman_urdu: med.instructions?.roman_urdu || enInstr,
+            urdu: med.instructions?.urdu || enInstr
+          }
+        };
+      })
     : [];
 
   const biomarkers = Array.isArray(raw.biomarkers)
     ? raw.biomarkers
-        .filter((b) => b && typeof b.name === "string")
-        .map((bio) => {
-          const enInterp = bio.interpretation?.en || `${bio.name}: ${bio.value} ${bio.unit || ""} (${bio.status || "Reviewed"})`;
-          return {
-            ...bio,
-            unit: bio.unit || "",
-            status: bio.status || "Normal",
-            interpretation: {
-              en: enInterp,
-              roman_urdu: bio.interpretation?.roman_urdu || enInterp,
-              urdu: bio.interpretation?.urdu || enInterp
-            }
-          };
-        })
+      .filter((b) => b && typeof b.name === "string")
+      .map((bio) => {
+        const enInterp =
+          bio.interpretation?.en ||
+          `${bio.name}: ${bio.value} ${bio.unit || ""} (${bio.status || "Reviewed"})`;
+        const status = bio.status || "Normal";
+        const bioFlags = computeBiomarkerReviewFlags({
+          status,
+          confidence: bio.confidence,
+          confidenceLevel: bio.confidenceLevel,
+          requiresPharmacistReview: bio.requiresPharmacistReview
+        });
+        return {
+          ...bio,
+          unit: bio.unit || "",
+          status,
+          confidence: bioFlags.confidence,
+          confidenceLevel: bioFlags.confidenceLevel,
+          requiresPharmacistReview: bioFlags.requiresPharmacistReview,
+          interpretation: {
+            en: enInterp,
+            roman_urdu: bio.interpretation?.roman_urdu || enInterp,
+            urdu: bio.interpretation?.urdu || enInterp
+          }
+        };
+      })
     : [];
 
   const summaryEn = raw.summary?.en || (documentType === "lab_report" ? "Laboratory report extracted." : "Prescription extracted.");
@@ -166,7 +194,8 @@ export const AgentTools = {
       };
     }
 
-    const prompt = `Parse this Pakistani handwritten prescription or lab report (Chughtai/AKU/IDC) into STRICT valid JSON only (no markdown):
+    const prompt = `Parse this Pakistani handwritten prescription or lab report (Chughtai/AKU/IDC) into STRICT valid JSON only (no markdown).
+CDS Guardrail: Frame every summary and interpretation strictly as clinical decision-support observations only—never a final diagnosis and never autonomous prescription or dosage edits.
 {
   "documentType": "prescription" | "lab_report",
   "doctorOrLabInfo": { "doctorName": "", "clinicOrLabName": "", "specialty": "", "date": "YYYY-MM-DD", "city": "" },
@@ -174,16 +203,21 @@ export const AgentTools = {
     "id": "med-1", "name": "", "strength": "", "frequency": "", "duration": "",
     "foodTiming": "before_food" | "after_food" | "with_food" | "anytime",
     "slots": ["subah"|"dopehar"|"shaam"|"raat"], "confidence": 0-100,
+    "confidenceLevel": "high" | "medium" | "low",
+    "requiresPharmacistReview": true | false,
     "instructions": { "en": "", "roman_urdu": "", "urdu": "" }
   }],
   "biomarkers": [{
     "name": "", "value": 0, "unit": "", "normalMin": 0, "normalMax": 0,
     "status": "Normal"|"High"|"Low"|"Critical",
+    "confidence": 0-100,
+    "confidenceLevel": "high" | "medium" | "low",
+    "requiresPharmacistReview": true | false,
     "interpretation": { "en": "", "roman_urdu": "", "urdu": "" }
   }],
   "summary": { "en": "", "roman_urdu": "", "urdu": "" }
 }
-Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "urdu", everyday Pakistani Roman Urdu for "roman_urdu".`;
+Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistReview=true if handwriting or value is ambiguous. Set requiresPharmacistReview=true for any Critical/High/Low lab biomarker. Use Urdu script for "urdu", everyday Pakistani Roman Urdu for "roman_urdu".`;
 
     const strictRetryPrompt = `Return ONLY compact valid JSON (start with "{", end with "}", no markdown, keep every instruction/summary field under 15 words, escape all quotes):
 {"documentType":"prescription"|"lab_report","doctorOrLabInfo":{"doctorName":"","clinicOrLabName":"","specialty":"","date":"YYYY-MM-DD","city":""},"medicines":[{"id":"med-1","name":"","strength":"","frequency":"","duration":"","foodTiming":"after_food"|"before_food","slots":["subah"],"confidence":90,"instructions":{"en":"","roman_urdu":"","urdu":""}}],"biomarkers":[{"name":"","value":0,"unit":"","normalMin":0,"normalMax":0,"status":"Normal"|"High"|"Low"|"Critical","interpretation":{"en":"","roman_urdu":"","urdu":""}}],"summary":{"en":"","roman_urdu":"","urdu":""}}`;
@@ -482,25 +516,24 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
     totalSavingsPKR: number
   ) => {
     return {
-      en: `${dataSummary.en} ${
-        interactions.length > 0 ? `Safety alert: ${interactions.length} interaction flagged.` : "No severe drug conflicts found."
-      } Pakistani generic equivalents available: ${genericsCount} items, potential savings of PKR ${totalSavingsPKR}/month.`,
-      roman_urdu: `${dataSummary.roman_urdu} ${
-        interactions.length > 0 ? "Dawaon ka aapas mein khatra paya gaya hai." : "Tamam dawaon ka schedule taiyar hai."
-      } Pakistani generic dawayen lene se taqreeban ${totalSavingsPKR} rupay mahana bachat ho sakti hai.`,
-      urdu: `${dataSummary.urdu} ${
-        interactions.length > 0 ? "توجہ طلب: دواؤں میں باہمی تعامل کا انتباہ جاری کیا گیا ہے۔" : "ادویات کا روزانہ معمول محفوظ ہے۔"
-      } مقامی پاکستانی متبادل ادویات کے استعمال سے تقریباً ${totalSavingsPKR} روپے ماہانہ بچت ممکن ہے۔`
+      en: `${dataSummary.en} ${interactions.length > 0 ? `Safety alert: ${interactions.length} interaction flagged.` : "No severe drug conflicts found."
+        } Pakistani generic equivalents available: ${genericsCount} items, potential savings of PKR ${totalSavingsPKR}/month.`,
+      roman_urdu: `${dataSummary.roman_urdu} ${interactions.length > 0 ? "Dawaon ka aapas mein khatra paya gaya hai." : "Tamam dawaon ka schedule taiyar hai."
+        } Pakistani generic dawayen lene se taqreeban ${totalSavingsPKR} rupay mahana bachat ho sakti hai.`,
+      urdu: `${dataSummary.urdu} ${interactions.length > 0 ? "توجہ طلب: دواؤں میں باہمی تعامل کا انتباہ جاری کیا گیا ہے۔" : "ادویات کا روزانہ معمول محفوظ ہے۔"
+        } مقامی پاکستانی متبادل ادویات کے استعمال سے تقریباً ${totalSavingsPKR} روپے ماہانہ بچت ممکن ہے۔`
     };
   },
 
-  // Human-in-the-Loop Verification: re-run safety + generic checks after user edits a low-confidence medicine
+  // Human-in-the-Loop Verification: re-run safety + generic checks after pharmacist edits a medicine
   recheckRecordSafety: async (
     patientId: string,
     recordId: string,
     medicineIndex: number,
     newName: string,
-    newStrength: string
+    newStrength: string,
+    actorName = "Pharmacist",
+    clinicalNote?: string
   ): Promise<DocumentAnalysisResult | null> => {
     const existing = await SehatDatabase.getRecordById(recordId);
     if (!existing || !existing.medicines || !existing.medicines[medicineIndex]) {
@@ -508,20 +541,33 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
     }
 
     const previousMed = existing.medicines[medicineIndex];
-    const updatedMedicines = existing.medicines.map((med, idx) =>
+    const editedMedicines = existing.medicines.map((med, idx) =>
       idx === medicineIndex
         ? {
             ...med,
             name: newName.trim(),
             strength: newStrength.trim(),
-            confidence: 100
+            confidence: 100,
+            confidenceLevel: "high" as const,
+            requiresPharmacistReview: false
           }
         : med
     );
 
-    const medNames = updatedMedicines.map((m) => m.name);
-    const prescriptionDiff = await AgentTools.compare_prescription_with_history(patientId, updatedMedicines, recordId);
+    const medNames = editedMedicines.map((m) => m.name);
+    const prescriptionDiff = await AgentTools.compare_prescription_with_history(patientId, editedMedicines, recordId);
     const detectedInteractions = await AgentTools.check_drug_interactions(medNames, patientId);
+
+    // Re-evaluate CDS review flags against re-checked interactions (keeps HIGH-interaction meds gated)
+    const updatedMedicines = editedMedicines.map((med) => {
+      const flags = computeMedicineReviewFlags(med, detectedInteractions);
+      return {
+        ...med,
+        confidenceLevel: flags.confidenceLevel,
+        requiresPharmacistReview: flags.requiresPharmacistReview
+      };
+    });
+
     const validation = validateExtractedDocument({
       documentType: existing.documentType,
       medicines: updatedMedicines
@@ -537,9 +583,9 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
     );
 
     const baseSummary = {
-      en: `Verified prescription for ${medNames.join(", ")}.`,
-      roman_urdu: `Tasdeeq shuda nuskhay mein ${medNames.join(", ")} shamil hain.`,
-      urdu: `تصدیق شدہ نسخے میں ${medNames.join("، ")} شامل ہیں۔`
+      en: `CDS review updated for ${medNames.join(", ")}.`,
+      roman_urdu: `Tasdeeq ke liye ${medNames.join(", ")} ka tajzia update kar diya gaya hai.`,
+      urdu: `${medNames.join("، ")} کے لیے کلینیکل معاون جائزہ اپ ڈیٹ کر دیا گیا ہے۔`
     };
     const finalSummary = await AgentTools.generate_accessible_summary(
       baseSummary,
@@ -547,6 +593,33 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
       genericMatches.generics.length,
       genericMatches.totalMonthlySavingsPKR
     );
+
+    const stillLocked = isRecordPendingPharmacistVerification({
+      medicines: updatedMedicines,
+      biomarkers: existing.biomarkers,
+      interactions: detectedInteractions,
+      pharmacistReview: { status: "pending_review" },
+      validation
+    });
+
+    const previousValue = `${previousMed.name} ${previousMed.strength}`.trim();
+    const newValue = `${newName.trim()} ${newStrength.trim()}`.trim();
+    const nowIso = new Date().toISOString();
+    const auditEntry = {
+      id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      recordId,
+      patientId,
+      actorRole: "pharmacist" as const,
+      actorName,
+      action: "edited_medicine" as const,
+      previousValue,
+      newValue,
+      clinicalNote:
+        clinicalNote?.trim() ||
+        "Pharmacist edited medicine extraction and re-executed drug interaction checks.",
+      summary: `${actorName} updated "${previousValue}" → "${newValue}". Re-ran safety (${detectedInteractions.length} alerts).`,
+      timestamp: nowIso
+    };
 
     const updatedRecord: DocumentAnalysisResult = {
       ...existing,
@@ -558,20 +631,19 @@ Rules: Score confidence <85 if handwriting is ambiguous. Use Urdu script for "ur
       summary: finalSummary,
       totalMonthlySavingsPKR: genericMatches.totalMonthlySavingsPKR,
       prescriptionDiff,
-      validation
+      validation,
+      pharmacistReview: stillLocked
+        ? { status: "pending_review" }
+        : existing.pharmacistReview,
+      auditTrail: [...(existing.auditTrail || [])]
     };
 
     await SehatDatabase.saveRecord(updatedRecord);
-    await SehatDatabase.appendAuditLog({
-      id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      recordId,
-      patientId,
-      actorRole: "pharmacist",
-      action: "edited_medicine",
-      summary: `Corrected "${previousMed.name} ${previousMed.strength}" → "${newName.trim()} ${newStrength.trim()}". Re-ran safety (${detectedInteractions.length} alerts).`,
-      timestamp: new Date().toISOString()
-    });
+    await SehatDatabase.appendAuditLog(auditEntry);
     await AgentTools.save_medication_schedule(patientId, [updatedMedicines[medicineIndex]]);
-    return updatedRecord;
+    return (await SehatDatabase.getRecordById(recordId)) || {
+      ...updatedRecord,
+      auditTrail: [auditEntry, ...(updatedRecord.auditTrail || [])]
+    };
   }
 };

@@ -1,4 +1,15 @@
-import { DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "./types";
+import {
+  ClinicalAuditLogEntry,
+  DocumentAnalysisResult,
+  MedicationScheduleItem,
+  PatientProfile
+} from "./types";
+import {
+  CDS_DISCLAIMER_EN,
+  CDS_DISCLAIMER_URDU,
+  computeMedicineReviewFlags,
+  isMedicineVerificationLocked
+} from "./cds";
 
 function escapeHtml(input: unknown): string {
   return String(input ?? "")
@@ -21,7 +32,8 @@ function getVerificationLabel(record: DocumentAnalysisResult): string {
 export function buildClinicalReportHtml(
   record: DocumentAnalysisResult,
   patient?: PatientProfile | null,
-  schedules: MedicationScheduleItem[] = []
+  schedules: MedicationScheduleItem[] = [],
+  auditLogs: ClinicalAuditLogEntry[] = []
 ): string {
   const verificationStatus = getVerificationLabel(record);
   const meds = record.medicines || [];
@@ -29,6 +41,16 @@ export function buildClinicalReportHtml(
   const alerts = record.interactions || [];
   const generics = record.generics || [];
   const redFlags = record.redFlags || [];
+  const combinedAuditMap = new Map<string, ClinicalAuditLogEntry>();
+  for (const entry of [
+    ...(record.auditTrail || []),
+    ...auditLogs.filter((l) => l.recordId === record.id)
+  ]) {
+    combinedAuditMap.set(entry.id, entry);
+  }
+  const recordAuditTrail = Array.from(combinedAuditMap.values()).sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
 
   const slots: ("subah" | "dopehar" | "shaam" | "raat")[] = ["subah", "dopehar", "shaam", "raat"];
 
@@ -77,6 +99,11 @@ export function buildClinicalReportHtml(
       </div>
     </div>
 
+    <div class="card" style="background:#f0fdfa;border-color:#99f6e4;margin-bottom:16px;">
+      <div style="font-size:12px;color:#0f766e;"><strong>CDS Notice:</strong> ${escapeHtml(CDS_DISCLAIMER_EN)}</div>
+      <div style="font-size:12px;color:#0f766e;margin-top:4px;" dir="rtl">${escapeHtml(CDS_DISCLAIMER_URDU)}</div>
+    </div>
+
     <h2>1. Patient Profile &amp; Documented Allergies</h2>
     <div class="grid-2">
       <div class="card">
@@ -123,17 +150,22 @@ export function buildClinicalReportHtml(
       meds.length > 0
         ? `<h2>4. Extracted Medicines &amp; Confidence</h2>
            <table>
-             <thead><tr><th>Medicine</th><th>Strength</th><th>Schedule &amp; Food</th><th>Confidence</th></tr></thead>
+             <thead><tr><th>Medicine</th><th>Strength</th><th>Schedule &amp; Food</th><th>Confidence &amp; HITL Gate</th></tr></thead>
              <tbody>
                ${meds
-                 .map(
-                   (m) => `<tr>
+                 .map((m) => {
+                   const flags = computeMedicineReviewFlags(m, alerts);
+                   const locked = isMedicineVerificationLocked(m, record);
+                   return `<tr>
                    <td><strong>${escapeHtml(m.name)}</strong></td>
                    <td>${escapeHtml(m.strength)}</td>
                    <td>${escapeHtml(m.frequency)} (${escapeHtml(m.slots.join(", "))}) • ${escapeHtml(m.foodTiming)}</td>
-                   <td><span class="badge ${(m.confidence ?? 95) >= 85 ? "badge-ok" : "badge-warn"}">${escapeHtml(m.confidence ?? 95)}%</span></td>
-                 </tr>`
-                 )
+                   <td>
+                     <span class="badge ${(m.confidence ?? 95) >= 85 ? "badge-ok" : "badge-warn"}">${escapeHtml(flags.confidenceLevel.toUpperCase())} (${escapeHtml(m.confidence ?? 95)}%)</span>
+                     ${locked ? `<span class="badge badge-warn" style="margin-left:4px;">Pending Pharmacist Verification</span>` : ""}
+                   </td>
+                 </tr>`;
+                 })
                  .join("")}
              </tbody>
            </table>`
@@ -200,6 +232,28 @@ export function buildClinicalReportHtml(
         .join("")}
     </div>
 
+    <h2>7. Clinical Verification Audit Log</h2>
+    ${
+      recordAuditTrail.length === 0
+        ? `<div class="card">No verification edits or pharmacist sign-offs recorded on this document yet.</div>`
+        : `<table>
+             <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Change (Prev → New)</th><th>Clinical Note</th></tr></thead>
+             <tbody>
+               ${recordAuditTrail
+                 .map(
+                   (entry) => `<tr>
+                     <td>${escapeHtml(new Date(entry.timestamp).toLocaleString())}</td>
+                     <td>${escapeHtml(entry.actorName || entry.actorRole)} (${escapeHtml(entry.actorRole)})</td>
+                     <td>${escapeHtml(entry.action === "approved_signoff" ? "Approved Sign-Off" : "Edited Medicine")}</td>
+                     <td>${escapeHtml(entry.previousValue || "—")} → ${escapeHtml(entry.newValue || "—")}</td>
+                     <td>${escapeHtml(entry.clinicalNote || entry.summary)}</td>
+                   </tr>`
+                 )
+                 .join("")}
+             </tbody>
+           </table>`
+    }
+
     <div class="footer">
       Generated by SehatScribe PK • Always verify prescriptions with a licensed physician or pharmacist before altering therapy.
     </div>
@@ -211,11 +265,25 @@ export function buildClinicalReportHtml(
 export function buildClinicalReportTxt(
   record: DocumentAnalysisResult,
   patient?: PatientProfile | null,
-  schedules: MedicationScheduleItem[] = []
+  schedules: MedicationScheduleItem[] = [],
+  auditLogs: ClinicalAuditLogEntry[] = []
 ): string {
   const verificationStatus = getVerificationLabel(record);
+  const combinedAuditMap = new Map<string, ClinicalAuditLogEntry>();
+  for (const entry of [
+    ...(record.auditTrail || []),
+    ...auditLogs.filter((l) => l.recordId === record.id)
+  ]) {
+    combinedAuditMap.set(entry.id, entry);
+  }
+  const recordAuditTrail = Array.from(combinedAuditMap.values()).sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+
   const lines: string[] = [
     `SEHATSCRIBE PK — CLINICAL ANALYSIS REPORT`,
+    `CDS DISCLAIMER (EN): ${CDS_DISCLAIMER_EN}`,
+    `CDS DISCLAIMER (UR): ${CDS_DISCLAIMER_URDU}`,
     `Report ID: ${record.id}`,
     `Date: ${record.doctorOrLabInfo.date || new Date().toISOString().split("T")[0]}`,
     `Clinic / Lab: ${record.doctorOrLabInfo.clinicOrLabName || "N/A"}`,
@@ -231,11 +299,13 @@ export function buildClinicalReportTxt(
     `- Roman Urdu: ${record.summary.roman_urdu}`,
     ``,
     `EXTRACTED MEDICINES / BIOMARKERS`,
-    ...(record.medicines || []).map(
-      (m) => `- ${m.name} ${m.strength} | ${m.frequency} | Slots: ${m.slots.join(", ")} | Confidence: ${m.confidence ?? 95}%`
-    ),
+    ...(record.medicines || []).map((m) => {
+      const flags = computeMedicineReviewFlags(m, record.interactions);
+      const locked = isMedicineVerificationLocked(m, record);
+      return `- ${m.name} ${m.strength} | ${m.frequency} | Slots: ${m.slots.join(", ")} | Confidence: ${flags.confidenceLevel.toUpperCase()} (${m.confidence ?? 95}%)${locked ? " | Pending Pharmacist Verification" : ""}`;
+    }),
     ...(record.biomarkers || []).map(
-      (b) => `- ${b.name}: ${b.value} ${b.unit} [${b.status}]`
+      (b) => `- ${b.name}: ${b.value} ${b.unit} [${b.status}]${b.requiresPharmacistReview ? " | Pharmacist Review Required" : ""}`
     ),
     ``,
     `SAFETY ALERTS & EXPLAINABLE REASONING`,
@@ -249,7 +319,15 @@ export function buildClinicalReportTxt(
     ),
     ``,
     `DAILY SCHEDULE`,
-    ...schedules.map((s) => `- [${s.slot.toUpperCase()}] ${s.medicineName} (${s.taken ? "Taken" : "Pending"})`)
+    ...schedules.map((s) => `- [${s.slot.toUpperCase()}] ${s.medicineName} (${s.taken ? "Taken" : "Pending"})`),
+    ``,
+    `CLINICAL VERIFICATION AUDIT LOG`,
+    ...(recordAuditTrail.length === 0
+      ? ["- No verification edits or pharmacist sign-offs logged on this record yet."]
+      : recordAuditTrail.map(
+          (entry) =>
+            `- [${new Date(entry.timestamp).toLocaleString()}] ${entry.actorName || entry.actorRole} (${entry.actorRole}) | ${entry.action} | ${entry.previousValue || "—"} -> ${entry.newValue || "—"} | Note: ${entry.clinicalNote || entry.summary}`
+        ))
   ];
   return lines.join("\n");
 }
@@ -269,18 +347,20 @@ function triggerFileDownload(content: string, filename: string, mimeType: string
 export function downloadClinicalReportHtml(
   record: DocumentAnalysisResult,
   patient?: PatientProfile | null,
-  schedules: MedicationScheduleItem[] = []
+  schedules: MedicationScheduleItem[] = [],
+  auditLogs: ClinicalAuditLogEntry[] = []
 ) {
-  const html = buildClinicalReportHtml(record, patient, schedules);
+  const html = buildClinicalReportHtml(record, patient, schedules, auditLogs);
   triggerFileDownload(html, `SehatScribe-Report-${record.id}.html`, "text/html;charset=utf-8");
 }
 
 export function downloadClinicalReportTxt(
   record: DocumentAnalysisResult,
   patient?: PatientProfile | null,
-  schedules: MedicationScheduleItem[] = []
+  schedules: MedicationScheduleItem[] = [],
+  auditLogs: ClinicalAuditLogEntry[] = []
 ) {
-  const txt = buildClinicalReportTxt(record, patient, schedules);
+  const txt = buildClinicalReportTxt(record, patient, schedules, auditLogs);
   triggerFileDownload(txt, `SehatScribe-Report-${record.id}.txt`, "text/plain;charset=utf-8");
 }
 
@@ -292,9 +372,10 @@ export interface OpenPrintableReportResult {
 export function openPrintableClinicalReport(
   record: DocumentAnalysisResult,
   patient?: PatientProfile | null,
-  schedules: MedicationScheduleItem[] = []
+  schedules: MedicationScheduleItem[] = [],
+  auditLogs: ClinicalAuditLogEntry[] = []
 ): OpenPrintableReportResult {
-  const html = buildClinicalReportHtml(record, patient, schedules);
+  const html = buildClinicalReportHtml(record, patient, schedules, auditLogs);
   try {
     const printWin = window.open("", "_blank", "width=940,height=780");
     if (printWin && !printWin.closed) {

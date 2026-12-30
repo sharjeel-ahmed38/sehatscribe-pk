@@ -225,6 +225,9 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
       normalMin: 70,
       normalMax: 100,
       status: "High",
+      confidence: 96,
+      confidenceLevel: "high",
+      requiresPharmacistReview: true,
       interpretation: {
         en: "Elevated fasting blood sugar indicating diabetic glycemic fluctuation.",
         roman_urdu: "Khali pait sugar 148 mg/dL hai jo normal (100) se zyada hai.",
@@ -238,6 +241,9 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
       normalMin: 4.0,
       normalMax: 5.7,
       status: "High",
+      confidence: 96,
+      confidenceLevel: "high",
+      requiresPharmacistReview: true,
       interpretation: {
         en: "Suboptimal 3-month glycemic control. Recommended target is below 7.0%.",
         roman_urdu: "Pichlay 3 mahinon ki sugar ka ausat 7.9% hai. Doctor se rabta karein.",
@@ -251,6 +257,9 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
       normalMin: 0.6,
       normalMax: 1.2,
       status: "Normal",
+      confidence: 97,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
       interpretation: {
         en: "Normal kidney function marker.",
         roman_urdu: "Gurdon ki karkardagi bilkul theek aur normal hai.",
@@ -632,13 +641,28 @@ export class SehatDatabase {
     const db = await this.readRaw();
     const existingIdx = db.records.findIndex((r) => r.id === record.id);
     if (existingIdx >= 0) {
-      db.records[existingIdx] = record;
+      const existingTrail = db.records[existingIdx].auditTrail || [];
+      const incomingTrail = record.auditTrail || [];
+      const mergedMap = new Map<string, ClinicalAuditLogEntry>();
+      for (const e of [...incomingTrail, ...existingTrail]) {
+        mergedMap.set(e.id, e);
+      }
+      const mergedTrail = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+      );
+      db.records[existingIdx] = {
+        ...record,
+        auditTrail: mergedTrail,
+      };
     } else {
       if (record.documentType === "prescription" && !record.prescriptionVersion) {
         const rxCount = db.records.filter(
           (r) => r.patientId === record.patientId && r.documentType === "prescription"
         ).length;
         record.prescriptionVersion = `v${rxCount + 1}`;
+      }
+      if (!Array.isArray(record.auditTrail)) {
+        record.auditTrail = [];
       }
       db.records.unshift(record);
     }
@@ -736,19 +760,34 @@ export class SehatDatabase {
     if (!Array.isArray(db.auditLogs)) {
       db.auditLogs = [];
     }
-    db.auditLogs.unshift(entry);
+    if (!db.auditLogs.some((l) => l.id === entry.id)) {
+      db.auditLogs.unshift(entry);
+    }
+
+    const record = db.records.find((r) => r.id === entry.recordId);
+    if (record) {
+      if (!Array.isArray(record.auditTrail)) {
+        record.auditTrail = [];
+      }
+      if (!record.auditTrail.some((e) => e.id === entry.id)) {
+        record.auditTrail.unshift(entry);
+      }
+    }
+
     await this.writeRaw(db);
   }
 
   static async approveRecordSignOff(
     recordId: string,
     patientId: string,
-    reviewerName = "Dr. Ayesha Khan, PharmD"
+    reviewerName = "Dr. Ayesha Khan, PharmD",
+    clinicalNote?: string
   ): Promise<DocumentAnalysisResult | null> {
     const db = await this.readRaw();
     const record = db.records.find((r) => r.id === recordId);
     if (!record) return null;
 
+    const previousStatus = record.pharmacistReview?.status || "pending_review";
     const nowIso = new Date().toISOString();
     record.pharmacistReview = {
       status: "approved",
@@ -756,18 +795,31 @@ export class SehatDatabase {
       reviewedBy: reviewerName,
     };
 
-    if (!Array.isArray(db.auditLogs)) {
-      db.auditLogs = [];
-    }
-    db.auditLogs.unshift({
+    const auditEntry: ClinicalAuditLogEntry = {
       id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       recordId,
       patientId,
       actorRole: "pharmacist",
+      actorName: reviewerName,
       action: "approved_signoff",
+      previousValue: previousStatus,
+      newValue: "approved",
+      clinicalNote:
+        clinicalNote?.trim() ||
+        "Pharmacist completed HITL review, verified interactions/confidence flags, and signed off.",
       summary: `Pharmacist (${reviewerName}) approved & signed off clinical record ${recordId}.`,
       timestamp: nowIso,
-    });
+    };
+
+    if (!Array.isArray(record.auditTrail)) {
+      record.auditTrail = [];
+    }
+    record.auditTrail.unshift(auditEntry);
+
+    if (!Array.isArray(db.auditLogs)) {
+      db.auditLogs = [];
+    }
+    db.auditLogs.unshift(auditEntry);
 
     await this.writeRaw(db);
     return record;

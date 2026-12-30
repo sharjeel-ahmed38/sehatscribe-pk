@@ -1,6 +1,16 @@
-import { Language, RedFlagAlert, UserRole } from "./types";
+import { ConfidenceLevel, Language, RedFlagAlert, UserRole } from "./types";
 
 export interface UiTranslations {
+  cds: {
+    disclaimerBadge: string;
+    pendingPharmacistLock: string;
+    requiresReviewFlag: string;
+    auditTrailTitle: string;
+    clinicalNotePlaceholder: string;
+    signOffNotePlaceholder: string;
+    noRecordAuditEntries: string;
+    confidenceLevelLabels: Record<ConfidenceLevel, string>;
+  };
   common: {
     caregiver: string;
     pharmacist: string;
@@ -199,6 +209,21 @@ export interface UiTranslations {
 }
 
 const EN_TRANSLATIONS: UiTranslations = {
+  cds: {
+    disclaimerBadge:
+      "CDS Observation Only — Not a medical diagnosis; no autonomous prescription edits.",
+    pendingPharmacistLock: "Pending Pharmacist Verification",
+    requiresReviewFlag: "Pharmacist Review Required",
+    auditTrailTitle: "Clinical Verification Audit Log",
+    clinicalNotePlaceholder: "Clinical note (e.g. Verified strength against patient history)",
+    signOffNotePlaceholder: "Optional sign-off note for clinical audit trail...",
+    noRecordAuditEntries: "No verification edits or sign-offs logged on this record yet.",
+    confidenceLevelLabels: {
+      high: "High",
+      medium: "Medium",
+      low: "Low",
+    },
+  },
   common: {
     caregiver: "Caregiver",
     pharmacist: "Pharmacist",
@@ -414,6 +439,15 @@ const EN_TRANSLATIONS: UiTranslations = {
 
 const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
   ...EN_TRANSLATIONS,
+  cds: {
+    ...EN_TRANSLATIONS.cds,
+    disclaimerBadge:
+      "Sirf Clinical Decision-Support (CDS) — Yeh hatmi tashkhees nahi aur khudkar dawai tabdeel nahi hoti.",
+    requiresReviewFlag: "Pharmacist Review Zaroori",
+    clinicalNotePlaceholder: "Clinical note likhein (e.g. Strength aur interaction check)",
+    signOffNotePlaceholder: "Sign-off ke liye ikhtiyari clinical note...",
+    noRecordAuditEntries: "Is record par abhi tak koi verification edit ya sign-off darj nahi hai.",
+  },
   schedule: {
     ...EN_TRANSLATIONS.schedule,
     title: (name) => `${name} Ka Rozana Dawai Schedule`,
@@ -436,6 +470,21 @@ const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
 };
 
 const URDU_TRANSLATIONS: UiTranslations = {
+  cds: {
+    disclaimerBadge:
+      "صرف کلینیکل معاونت (CDS) — حتمی طبی تشخیص یا خودکار نسخہ تبدیلی نہیں۔",
+    pendingPharmacistLock: "فارماسسٹ تصدیق زیر التوا",
+    requiresReviewFlag: "فارماسسٹ جائزہ درکار",
+    auditTrailTitle: "کلینیکل تصدیقی آڈٹ لاگ",
+    clinicalNotePlaceholder: "کلینیکل نوٹ (مثلاً: خوراک اور تعاملات کی جانچ مکمل)",
+    signOffNotePlaceholder: "حتمی منظوری کے لیے اختیاری کلینیکل نوٹ...",
+    noRecordAuditEntries: "اس نسخے پر ابھی تک کوئی تصدیقی ترمیم یا منظوری ریکارڈ نہیں ہوئی۔",
+    confidenceLevelLabels: {
+      high: "زیادہ اعتماد",
+      medium: "درمیانہ اعتماد",
+      low: "کم اعتماد",
+    },
+  },
   common: {
     caregiver: "نگہداشت کنندہ",
     pharmacist: "فارماسسٹ",

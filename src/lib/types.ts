@@ -1,12 +1,18 @@
 export type Language = "en" | "roman_urdu" | "urdu";
 export type UserRole = "patient" | "caregiver" | "pharmacist";
 
+export type ConfidenceLevel = "high" | "medium" | "low";
+
 export interface ClinicalAuditLogEntry {
   id: string;
   recordId: string;
   patientId: string;
   actorRole: "pharmacist" | "caregiver";
+  actorName?: string;
   action: "edited_medicine" | "approved_signoff";
+  previousValue?: string;
+  newValue?: string;
+  clinicalNote?: string;
   summary: string;
   timestamp: string;
 }
@@ -97,6 +103,8 @@ export interface ExtractedMedicine {
   foodTiming: "before_food" | "after_food" | "with_food" | "anytime";
   slots: ("subah" | "dopehar" | "shaam" | "raat")[];
   confidence: number;
+  confidenceLevel?: ConfidenceLevel;
+  requiresPharmacistReview?: boolean;
   instructions: {
     en: string;
     roman_urdu: string;
@@ -111,6 +119,9 @@ export interface LabBiomarker {
   normalMin?: number;
   normalMax?: number;
   status: "Normal" | "High" | "Low" | "Critical";
+  confidence?: number;
+  confidenceLevel?: ConfidenceLevel;
+  requiresPharmacistReview?: boolean;
   interpretation: {
     en: string;
     roman_urdu: string;
@@ -211,6 +222,7 @@ export interface DocumentAnalysisResult {
   prescriptionDiff?: PrescriptionDiffItem[];
   validation?: ExtractionValidationSummary;
   pharmacistReview?: PharmacistReviewMeta;
+  auditTrail?: ClinicalAuditLogEntry[];
 }
 
 export interface AgentStepTrace {

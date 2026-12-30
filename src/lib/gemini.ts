@@ -236,6 +236,12 @@ function buildTargetsForKey(apiKey: string): CandidateTarget[] {
   return targets;
 }
 
+export const CDS_SYSTEM_INSTRUCTION =
+  "You are a Clinical Decision-Support (CDS) AI assistant for SehatScribe PK. " +
+  "Present all outputs strictly as assistive clinical decision-support observations only. " +
+  "Never issue a definitive medical diagnosis, never replace a licensed physician or pharmacist, " +
+  "and never autonomously alter dosages, frequencies, or prescriptions.";
+
 /**
  * Runs generateContent across multiple backup keys (GEMINI_API_KEY, GEMINI_API_KEY_2, GEMINI_API_KEY_3)
  * and automatically detects Standard vs Vertex AI Express mode plus Flash/Lite model fallbacks.
@@ -272,6 +278,10 @@ export async function generateContentWithFallback(
         const response = await withTimeout(
           target.client.models.generateContent({
             ...params,
+            config: {
+              systemInstruction: params.config?.systemInstruction || CDS_SYSTEM_INSTRUCTION,
+              ...params.config
+            },
             model: target.model
           }),
           REQUEST_TIMEOUT_MS,

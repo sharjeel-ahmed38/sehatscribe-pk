@@ -173,7 +173,9 @@ export async function POST(req: NextRequest) {
         payload.recordId,
         payload.medicineIndex,
         payload.newName,
-        payload.newStrength
+        payload.newStrength,
+        session.displayName,
+        payload.clinicalNote
       );
       if (!updatedRecord) {
         return NextResponse.json(
@@ -192,7 +194,8 @@ export async function POST(req: NextRequest) {
       const approved = await SehatDatabase.approveRecordSignOff(
         payload.recordId,
         payload.patientId,
-        payload.reviewerName || session.displayName
+        payload.reviewerName || session.displayName,
+        payload.clinicalNote
       );
       if (!approved) {
         return NextResponse.json(
