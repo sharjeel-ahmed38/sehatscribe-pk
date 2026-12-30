@@ -310,7 +310,245 @@ const DEFAULT_RECORD_PAST: DocumentAnalysisResult = {
     urdu: "امی کی سابقہ چغتائی لیب رپورٹ کے مطابق گردے نارمل ہیں تاہم تین ماہ کی شوگر 7.9 فیصد ہے جس پر پرہیز اور ڈاکٹر سے مشاورت ضروری ہے۔",
   },
   rawAnalysisTimestamp: "2026-02-01T11:30:00.000Z",
+};
+
+const DEFAULT_RECORD_RX_V1: DocumentAnalysisResult = {
+  id: "rec-seed-rx-v1",
+  patientId: "patient-ammi-salma",
+  documentType: "prescription",
   prescriptionVersion: "v1",
+  doctorOrLabInfo: {
+    clinicOrLabName: "Jinnah Medical OPD — Karachi",
+    doctorName: "Dr. Tariq Mehmood",
+    specialty: "Internal Medicine",
+    date: "2026-01-18",
+    city: "Karachi",
+  },
+  medicines: [
+    {
+      id: "med-v1-glucophage",
+      name: "Glucophage",
+      strength: "500mg",
+      frequency: "Once daily (OD)",
+      duration: "30 Days",
+      foodTiming: "after_food",
+      slots: ["subah"],
+      confidence: 96,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Take 1 tablet once daily after breakfast.",
+        roman_urdu: "Subah nashtay ke baad 1 goli lein.",
+        urdu: "صبح ناشتے کے بعد ایک گولی لیں۔",
+      },
+    },
+    {
+      id: "med-v1-loprin",
+      name: "Loprin",
+      strength: "75mg",
+      frequency: "Once daily (OD)",
+      duration: "30 Days",
+      foodTiming: "after_food",
+      slots: ["dopehar"],
+      confidence: 97,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Take 1 tablet daily after lunch.",
+        roman_urdu: "Dopehar khane ke baad 1 goli lein.",
+        urdu: "دوپہر کھانے کے بعد ایک گولی لیں۔",
+      },
+    },
+    {
+      id: "med-v1-amlocard",
+      name: "Amlocard",
+      strength: "5mg",
+      frequency: "Once daily (OD)",
+      duration: "30 Days",
+      foodTiming: "after_food",
+      slots: ["subah"],
+      confidence: 94,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Take 1 tablet every morning for blood pressure.",
+        roman_urdu: "Blood pressure ke liye rozana subah 1 goli lein.",
+        urdu: "بلڈ پریشر کے لیے روزانہ صبح ایک گولی لیں۔",
+      },
+    },
+    {
+      id: "med-v1-calpol",
+      name: "Calpol",
+      strength: "500mg",
+      frequency: "As needed (PRN)",
+      duration: "5 Days",
+      foodTiming: "after_food",
+      slots: ["shaam"],
+      confidence: 93,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Take 1 tablet if fever or mild body aches occur.",
+        roman_urdu: "Bukhar ya halke dard ki soorat mein 1 goli lein.",
+        urdu: "بخار یا ہلکے درد کی صورت میں ایک گولی لیں۔",
+      },
+    },
+  ],
+  doctorQuestions: {
+    en: ["Monitor fasting sugar before next review."],
+    roman_urdu: ["Agle checkup se pehle khali pait sugar check karein."],
+    urdu: ["اگلے معائنے سے پہلے خالی پیٹ شوگر چیک کروائیں۔"],
+  },
+  summary: {
+    en: "Baseline diabetes and blood pressure maintenance prescription (v1).",
+    roman_urdu: "Sugar aur blood pressure ki buniyadi dawaiyon ka nuskha (v1).",
+    urdu: "ذیابیطس اور بلڈ پریشر کا بنیادی نسخہ (v1)۔",
+  },
+  rawAnalysisTimestamp: "2026-01-18T10:30:00.000Z",
+  pharmacistReview: {
+    status: "approved",
+    reviewedAt: "2026-01-18T11:15:00.000Z",
+    reviewedBy: "Dr. Ayesha Khan, PharmD",
+  },
+  auditTrail: [
+    {
+      id: "audit-seed-v1",
+      recordId: "rec-seed-rx-v1",
+      patientId: "patient-ammi-salma",
+      actorRole: "pharmacist",
+      actorName: "Dr. Ayesha Khan, PharmD",
+      action: "approved_signoff",
+      previousValue: "pending_review",
+      newValue: "approved",
+      clinicalNote: "Baseline chronic therapy verified.",
+      summary: "Pharmacist (Dr. Ayesha Khan, PharmD) approved & signed off clinical record rec-seed-rx-v1.",
+      timestamp: "2026-01-18T11:15:00.000Z",
+    },
+  ],
+};
+
+const DEFAULT_RECORD_RX_V2: DocumentAnalysisResult = {
+  id: "rec-seed-rx-v2",
+  patientId: "patient-ammi-salma",
+  documentType: "prescription",
+  prescriptionVersion: "v2",
+  doctorOrLabInfo: {
+    clinicOrLabName: "Karachi Family Medical Complex",
+    doctorName: "Dr. Tariq Mehmood",
+    specialty: "Internal Medicine & Diabetology",
+    date: "2026-02-05",
+    city: "Karachi",
+  },
+  medicines: [
+    {
+      id: "med-v2-glucophage",
+      name: "Glucophage",
+      strength: "500mg",
+      frequency: "Twice daily (BD)",
+      duration: "30 Days",
+      foodTiming: "after_food",
+      slots: ["subah", "raat"],
+      confidence: 96,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Increased to 1 tablet twice daily after breakfast and dinner following elevated HbA1c (7.9%).",
+        roman_urdu: "HbA1c (7.9%) barhne par subah aur raat khane ke baad 1-1 goli kar di gayi hai.",
+        urdu: "شوگر (HbA1c 7.9%) بڑھنے پر صبح اور رات کھانے کے بعد ایک ایک گولی تجویز کی گئی ہے۔",
+      },
+    },
+    {
+      id: "med-v2-loprin",
+      name: "Loprin",
+      strength: "75mg",
+      frequency: "Once daily (OD)",
+      duration: "30 Days",
+      foodTiming: "after_food",
+      slots: ["dopehar"],
+      confidence: 98,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Continue 1 tablet daily after lunch for heart protection.",
+        roman_urdu: "Dopehar khane ke baad 1 goli jari rakhein.",
+        urdu: "دوپہر کھانے کے بعد ایک گولی جاری رکھیں۔",
+      },
+    },
+    {
+      id: "med-v2-concor",
+      name: "Concor",
+      strength: "5mg",
+      frequency: "Once daily (OD)",
+      duration: "30 Days",
+      foodTiming: "after_food",
+      slots: ["subah"],
+      confidence: 95,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Newly added beta-blocker: take 1 tablet every morning.",
+        roman_urdu: "Nayi dawai: rozana subah 1 goli lein.",
+        urdu: "نئی شامل کردہ دوا: روزانہ صبح ایک گولی لیں۔",
+      },
+    },
+    {
+      id: "med-v2-risek",
+      name: "Risek",
+      strength: "20mg",
+      frequency: "Once daily before breakfast (OD)",
+      duration: "30 Days",
+      foodTiming: "before_food",
+      slots: ["subah"],
+      confidence: 94,
+      confidenceLevel: "high",
+      requiresPharmacistReview: false,
+      instructions: {
+        en: "Take 1 capsule 30 minutes before breakfast for gastric protection.",
+        roman_urdu: "Maiday ki hifazat ke liye nashtay se 30 minute pehle 1 capsule lein.",
+        urdu: "معدے کی حفاظت کے لیے ناشتے سے 30 منٹ پہلے ایک کیپسول لیں۔",
+      },
+    },
+  ],
+  doctorQuestions: {
+    en: [
+      "Should Glucophage frequency increase be re-evaluated after 3 months via repeat HbA1c?",
+      "Any dizziness to monitor after switching from Amlocard to Concor?",
+    ],
+    roman_urdu: [
+      "Kya 3 mahinay baad dubara HbA1c karwa kar Glucophage ki dose check karni hogi?",
+      "Amlocard se Concor par switch karne ke baad chakkar waghera to nahi aate?",
+    ],
+    urdu: [
+      "کیا تین ماہ بعد دوبارہ HbA1c ٹیسٹ کروا کر دوا کی مقدار کا جائزہ لینا ہوگا؟",
+      "دوا تبدیلی کے بعد چکر یا کمزوری کی علامات پر نظر رکھنی چاہیے؟",
+    ],
+  },
+  summary: {
+    en: "Follow-up prescription (v2): Glucophage stepped up from OD to BD after elevated HbA1c (7.9%), Concor 5mg & Risek 20mg added, Amlocard 5mg discontinued.",
+    roman_urdu: "Follow-up nuskha (v2): Sugar report ke baad Glucophage subah-raat (BD) kar di gayi, Concor aur Risek shamil ki gayin aur Amlocard band kar di gayi.",
+    urdu: "فالو اپ نسخہ (v2): شوگر ٹیسٹ کے بعد گلوکوفیج صبح و رات (BD) کر دی گئی، کونکور اور رائزک شامل جبکہ ایملوکارڈ بند کی گئیں۔",
+  },
+  rawAnalysisTimestamp: "2026-02-05T14:30:00.000Z",
+  pharmacistReview: {
+    status: "approved",
+    reviewedAt: "2026-02-05T15:20:00.000Z",
+    reviewedBy: "Dr. Ayesha Khan, PharmD",
+  },
+  auditTrail: [
+    {
+      id: "audit-seed-v2",
+      recordId: "rec-seed-rx-v2",
+      patientId: "patient-ammi-salma",
+      actorRole: "pharmacist",
+      actorName: "Dr. Ayesha Khan, PharmD",
+      action: "approved_signoff",
+      previousValue: "pending_review",
+      newValue: "approved",
+      clinicalNote: "Confirmed Glucophage step-up (OD -> BD) alongside HbA1c 7.9% and Amlocard -> Concor transition.",
+      summary: "Pharmacist (Dr. Ayesha Khan, PharmD) approved & signed off clinical record rec-seed-rx-v2.",
+      timestamp: "2026-02-05T15:20:00.000Z",
+    },
+  ],
 };
 
 function getSeedScheduleItems(): MedicationScheduleItem[] {
@@ -362,7 +600,7 @@ function getSeedScheduleItems(): MedicationScheduleItem[] {
 function seedDatabase(): AppDatabase {
   return {
     patients: [DEFAULT_PATIENT_SALMA],
-    records: [DEFAULT_RECORD_PAST],
+    records: [DEFAULT_RECORD_RX_V2, DEFAULT_RECORD_PAST, DEFAULT_RECORD_RX_V1],
     schedules: getSeedScheduleItems(),
     chatHistory: {
       "patient-ammi-salma": [
@@ -376,8 +614,33 @@ function seedDatabase(): AppDatabase {
         },
       ],
     },
-    auditLogs: [],
+    auditLogs: [
+      ...(DEFAULT_RECORD_RX_V2.auditTrail || []),
+      ...(DEFAULT_RECORD_RX_V1.auditTrail || []),
+    ],
   };
+}
+
+function ensureSeedVersionsBackfilled(db: AppDatabase): boolean {
+  let mutated = false;
+  if (!db.patients.some((p) => p.id === "patient-ammi-salma")) {
+    return false;
+  }
+  const existingIds = new Set(db.records.map((r) => r.id));
+  const rxCount = db.records.filter(
+    (r) => r.patientId === "patient-ammi-salma" && r.documentType === "prescription"
+  ).length;
+  if (rxCount < 2) {
+    if (!existingIds.has(DEFAULT_RECORD_RX_V1.id)) {
+      db.records.push(DEFAULT_RECORD_RX_V1);
+      mutated = true;
+    }
+    if (!existingIds.has(DEFAULT_RECORD_RX_V2.id)) {
+      db.records.unshift(DEFAULT_RECORD_RX_V2);
+      mutated = true;
+    }
+  }
+  return mutated;
 }
 
 function isValidDatabase(candidate: unknown): candidate is AppDatabase {
@@ -511,12 +774,22 @@ export class SehatDatabase {
         return seeded;
       }
 
+      let mutated = false;
       if (!Array.isArray(loaded.auditLogs)) {
         loaded.auditLogs = [];
+        mutated = true;
+      }
+
+      if (ensureSeedVersionsBackfilled(loaded)) {
+        mutated = true;
       }
 
       const todayPk = getKarachiDateString();
       if (ensureTodayScheduleRollover(loaded, todayPk)) {
+        mutated = true;
+      }
+
+      if (mutated) {
         await adapter.write(loaded);
       }
 

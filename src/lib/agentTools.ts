@@ -7,6 +7,7 @@ import {
   computeMedicineReviewFlags,
   isRecordPendingPharmacistVerification
 } from "./cds";
+import { detectDuplicateSaltsAndClasses, lookupPakistanMedicine } from "./pakMedicineDb";
 import {
   findPakistaniGenericsForMed,
   detectInteractions,
@@ -306,9 +307,16 @@ Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistRev
     }));
 
     const allergyAlerts: DrugInteraction[] = detectAllergyConflicts(newMedicines, allergies);
-    const duplicateAlerts: DrugInteraction[] = detectDuplicateTherapy(newMedicines, existingMeds);
+    const pakSaltAlerts: DrugInteraction[] = detectDuplicateSaltsAndClasses(newMedicines, existingMeds);
+    const legacyDuplicateAlerts: DrugInteraction[] = detectDuplicateTherapy(newMedicines, existingMeds).filter(
+      (legacy) =>
+        !pakSaltAlerts.some(
+          (pak) =>
+            pak.drugsInvolved.join("|") === legacy.drugsInvolved.join("|")
+        )
+    );
 
-    return [...allergyAlerts, ...interactionAlerts, ...duplicateAlerts];
+    return [...allergyAlerts, ...pakSaltAlerts, ...interactionAlerts, ...legacyDuplicateAlerts];
   },
 
   // Tool 2b: Longitudinal Prescription Comparison vs Patient's Prior Prescription & Active DB Meds
@@ -337,6 +345,7 @@ Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistRev
 
     for (const med of medicines) {
       const match = findPakistaniGenericsForMed(med.name);
+      const pakEntry = lookupPakistanMedicine(med.name);
       if (match) {
         const monthlySavings = (match.brandPricePKR - match.genericPricePKR) * 2; // ~2 packs per month avg
         totalSavings += monthlySavings;
@@ -348,6 +357,19 @@ Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistRev
           genericPricePKR: match.genericPricePKR,
           monthlySavingsPKR: monthlySavings,
           drapApprovedNotes: match.drapNotes
+        });
+      } else if (pakEntry && pakEntry.affordablePakistaniGenerics.length > 0) {
+        const topGen = pakEntry.affordablePakistaniGenerics[0];
+        const monthlySavings = Math.max(40, (pakEntry.referenceBrandPricePKR - topGen.estimatedPricePKR) * 2);
+        totalSavings += monthlySavings;
+        results.push({
+          prescribedBrand: med.name,
+          activeMolecule: `${pakEntry.activeSalt} (${pakEntry.therapeuticClass})`,
+          pakistaniGeneric: pakEntry.affordablePakistaniGenerics.map((g) => g.brandName).join(" / "),
+          originPricePKR: pakEntry.referenceBrandPricePKR,
+          genericPricePKR: topGen.estimatedPricePKR,
+          monthlySavingsPKR: monthlySavings,
+          drapApprovedNotes: `${topGen.manufacturerOrNote}. ${pakEntry.clinicalNotesEn}`
         });
       } else {
         results.push({

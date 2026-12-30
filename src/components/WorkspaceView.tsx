@@ -5,11 +5,12 @@ import { DemoUploadBar } from "@/components/DemoUploadBar";
 import { AgentTracePanel } from "@/components/AgentTracePanel";
 import { ResultsView } from "@/components/ResultsView";
 import { FollowUpChat } from "@/components/FollowUpChat";
+import { PrescriptionDiffView } from "@/components/PrescriptionDiffView";
 import { DocumentAnalysisResult, AgentStepTrace, TelemetryInfo } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
 import { getTranslations } from "@/lib/i18n";
-import { AlertCircle, RefreshCw, Sparkles, ShieldCheck, ShieldAlert, Plus, X } from "lucide-react";
+import { AlertCircle, RefreshCw, Sparkles, ShieldCheck, ShieldAlert, Plus, X, GitCompare, ChevronDown, ChevronUp } from "lucide-react";
 
 interface WorkspaceViewProps {
   onOpenPharmacistQueue?: () => void;
@@ -33,9 +34,32 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ onOpenPharmacistQu
   const [allergies, setAllergies] = useState<string[]>(["Sulfa Drugs", "Penicillin sensitivity (mild)"]);
   const [newAllergyInput, setNewAllergyInput] = useState("");
   const [savingAllergies, setSavingAllergies] = useState(false);
+  const [patientRecords, setPatientRecords] = useState<DocumentAnalysisResult[]>([]);
+  const [showVersionCompare, setShowVersionCompare] = useState(false);
 
   const patientDisplayName = activePatient?.name || t.common.patient;
   const patientShortName = patientDisplayName.split(" (")[0].trim() || patientDisplayName;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/db?type=records&patientId=${encodeURIComponent(activePatientId)}`)
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return null;
+        return d;
+      })
+      .then((d) => {
+        if (!cancelled && Array.isArray(d?.records)) {
+          setPatientRecords(d.records);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: version compare bar hides cleanly if records fail to fetch
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activePatientId, latestResult?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -278,11 +302,58 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ onOpenPharmacistQu
   };
 
   const hasActiveDocument = Boolean(currentImage || traces.length > 0 || latestResult || errorMessage);
+  const prescriptionRecords = patientRecords.filter((r) => r.documentType === "prescription");
+  const canCompareVersions = prescriptionRecords.length >= 2;
 
   return (
     <div className="space-y-6">
       {/* Prescription Upload Card & 1-Click Test Cases */}
       <DemoUploadBar onImageSelected={startAnalysis} isAnalyzing={isAnalyzing} />
+
+      {/* 1-Click Side-by-Side Version Comparison Bar */}
+      {canCompareVersions && (
+        <div className="space-y-3">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl px-5 py-3.5 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-start min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 text-[#0D9488] dark:text-teal-300 flex items-center justify-center shrink-0">
+                <GitCompare className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                  {t.diff.title}
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {patientShortName} • <bdi dir="ltr">{prescriptionRecords.length} versions available</bdi>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowVersionCompare((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-[#0D9488] dark:text-teal-200 border border-teal-200 dark:border-teal-800 text-xs font-bold transition-colors shrink-0"
+            >
+              <GitCompare className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {showVersionCompare
+                  ? t.diff.hideCompareBtn
+                  : t.diff.compareVersionsBtn(prescriptionRecords.length)}
+              </span>
+              {showVersionCompare ? (
+                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
+          </div>
+
+          {showVersionCompare && (
+            <PrescriptionDiffView
+              records={patientRecords}
+              patientName={patientShortName}
+            />
+          )}
+        </div>
+      )}
 
       {/* Calm Documented Allergies Strip */}
       <div className="bg-white dark:bg-[#111827] rounded-2xl px-5 py-4 border border-[#E2E8F0] dark:border-[#1E293B] shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">

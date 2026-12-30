@@ -206,6 +206,32 @@ export interface UiTranslations {
     inputPlaceholder: string;
     welcomeContent: string;
   };
+  pakMed: {
+    referenceBanner: string;
+    activeSalt: string;
+    therapeuticClass: string;
+    dailyCeiling: string;
+    localAlternatives: string;
+    referenceBrandNote: (pkr: number) => string;
+  };
+  diff: {
+    compareVersionsBtn: (count: number) => string;
+    hideCompareBtn: string;
+    title: string;
+    subtitle: string;
+    baseVersion: string;
+    targetVersion: string;
+    added: string;
+    removed: string;
+    modified: string;
+    unchanged: string;
+    sameSaltBrandSwitch: string;
+    baselineLabel: string;
+    newLabel: string;
+    crossVisitLabContext: string;
+    noLabContext: string;
+    noDiffMeds: string;
+  };
 }
 
 const EN_TRANSLATIONS: UiTranslations = {
@@ -435,6 +461,33 @@ const EN_TRANSLATIONS: UiTranslations = {
     welcomeContent:
       "Hello! I am your Voice-to-Action clinical agent. Ask questions or run voice commands like 'Mark night dose taken' or 'Find cheap generic alternatives'.",
   },
+  pakMed: {
+    referenceBanner: "Informational Generic Salt Reference — Confirm with Pharmacist",
+    activeSalt: "Active Salt",
+    therapeuticClass: "Therapeutic Class",
+    dailyCeiling: "Adult Ceiling",
+    localAlternatives: "Pakistani Generic Options",
+    referenceBrandNote: (pkr) => `Ref. brand ~PKR ${pkr}`,
+  },
+  diff: {
+    compareVersionsBtn: (count) => `Compare Versions (${count})`,
+    hideCompareBtn: "Hide Version Diff",
+    title: "Side-by-Side Prescription Version Comparison",
+    subtitle:
+      "Track added, discontinued, dosage-modified, and salt-equivalent medicines across visits with recent lab context.",
+    baseVersion: "Baseline Version (Older)",
+    targetVersion: "Target Version (Newer)",
+    added: "Added",
+    removed: "Discontinued",
+    modified: "Dosage / Freq Changed",
+    unchanged: "Unchanged",
+    sameSaltBrandSwitch: "Brand Changed (Same Salt)",
+    baselineLabel: "Baseline",
+    newLabel: "Updated",
+    crossVisitLabContext: "Cross-Visit Lab Context",
+    noLabContext: "No recent lab biomarkers recorded for this patient yet.",
+    noDiffMeds: "No medicines recorded in the selected versions.",
+  },
 };
 
 const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
@@ -466,6 +519,33 @@ const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
     inputPlaceholder: "Sawal likhein ya command dein (e.g. Raat ki dawai taken mark kar do)...",
     welcomeContent:
       "Assalam-o-Alaikum! Main SehatScribe Voice-to-Action & follow-up agent hoon. Sawal poochiye ya command dein (maslan: 'Raat ki dawai taken mark kar do' ya 'Sasta alternative batao').",
+  },
+  pakMed: {
+    referenceBanner: "Informational Generic Salt Reference — Pharmacist se Tasdeeq Karein",
+    activeSalt: "Active Salt",
+    therapeuticClass: "Therapeutic Class",
+    dailyCeiling: "Adult Ceiling",
+    localAlternatives: "Pakistani Mutabadil Brands",
+    referenceBrandNote: (pkr) => `Asal brand ~PKR ${pkr}`,
+  },
+  diff: {
+    compareVersionsBtn: (count) => `Versions Compare Karein (${count})`,
+    hideCompareBtn: "Comparison Band Karein",
+    title: "Nuskha Versions Ka Aamne-Saamne Mawazna",
+    subtitle:
+      "Nayi shamil, band shuda, aur khuraak ki tabdeeli wali dawaiyan lab report ke hawale ke sath dekhein.",
+    baseVersion: "Purana Version (Baseline)",
+    targetVersion: "Naya Version (Target)",
+    added: "Nayi Shamil",
+    removed: "Band Kar Di Gayi",
+    modified: "Dose / Waqt Tabdeel",
+    unchanged: "Barqarar (Unchanged)",
+    sameSaltBrandSwitch: "Brand Tabdeel (Same Salt)",
+    baselineLabel: "Purana",
+    newLabel: "Naya",
+    crossVisitLabContext: "Lab Report Ka Pas-e-Manzar",
+    noLabContext: "Is mareez ki koi haliya lab report record nahi hui.",
+    noDiffMeds: "Muntakhab versions mein koi dawai nahi mili.",
   },
 };
 
@@ -695,6 +775,33 @@ const URDU_TRANSLATIONS: UiTranslations = {
     inputPlaceholder: "سوال یا وائس کمانڈ لکھیں (مثلاً: رات کی دوا لے لی)...",
     welcomeContent:
       "السلام علیکم! میں صحت سکرائب کا کونسلنگ اور ایکشن ایجنٹ ہوں۔ آپ سوال پوچھ سکتے ہیں یا آواز سے کمانڈ دے سکتے ہیں (مثلاً: رات کی دوا لے لی ہے)۔",
+  },
+  pakMed: {
+    referenceBanner: "معلوماتی جینرک سالٹ حوالہ — فارماسسٹ سے تصدیق ضرور کریں",
+    activeSalt: "بنیادی سالٹ",
+    therapeuticClass: "ادویاتی گروپ",
+    dailyCeiling: "بالغ یومیہ حد",
+    localAlternatives: "پاکستانی متبادل ادویات",
+    referenceBrandNote: (pkr) => `اصل برانڈ تقریباً PKR ${pkr}`,
+  },
+  diff: {
+    compareVersionsBtn: (count) => `نسخوں کا موازنہ (${count})`,
+    hideCompareBtn: "موازنہ بند کریں",
+    title: "نسخوں کے مختلف ورژنز کا آمنے سامنے موازنہ",
+    subtitle:
+      "نئی شامل شدہ، بند کی گئی، اور خوراک یا وقت میں تبدیل شدہ ادویات لیب رپورٹس کے سیاق و سباق کے ساتھ دیکھیں۔",
+    baseVersion: "بنیادی ورژن (پرانا)",
+    targetVersion: "مطلوبہ ورژن (نیا)",
+    added: "نئی شامل",
+    removed: "بند کر دی گئی",
+    modified: "خوراک / وقت تبدیل",
+    unchanged: "برقرار",
+    sameSaltBrandSwitch: "برانڈ تبدیل (یکساں سالٹ)",
+    baselineLabel: "پرانا",
+    newLabel: "نیا",
+    crossVisitLabContext: "مختلف وزٹس کی لیب رپورٹس کا حوالہ",
+    noLabContext: "اس مریض کی کوئی حالیہ لیب رپورٹ ریکارڈ میں موجود نہیں۔",
+    noDiffMeds: "منتخب کردہ ورژنز میں کوئی دوا درج نہیں ہے۔",
   },
 };
 

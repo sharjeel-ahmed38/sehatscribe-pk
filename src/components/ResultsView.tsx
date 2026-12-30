@@ -24,7 +24,8 @@ import {
   FileText,
   ShieldCheck,
   Lock,
-  ClipboardList
+  ClipboardList,
+  FlaskConical
 } from "lucide-react";
 import {
   ClinicalAuditLogEntry,
@@ -43,6 +44,7 @@ import {
   isRecordPendingPharmacistVerification
 } from "@/lib/cds";
 import { getLocalizedRedFlagLevel, getLocalizedSeverity, getTranslations } from "@/lib/i18n";
+import { lookupPakistanMedicine } from "@/lib/pakMedicineDb";
 import { validateExtractedDocument } from "@/lib/validation";
 import {
   downloadClinicalReportHtml,
@@ -738,6 +740,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                 const isLocked = isMedicineVerificationLocked(med, record);
                 const isEditing = editingIndex === idx;
                 const genericMatch = findGenericForMedicine(med.name);
+                const pakEntry = lookupPakistanMedicine(med.name);
 
                 return (
                   <div
@@ -922,12 +925,78 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                       {/* Instructions */}
                       <div className="mt-3.5 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800">
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">
-                          Instructions
+                          {t.results.instructionsLabel}
                         </p>
                         <p className="text-sm text-slate-800 dark:text-slate-200 font-medium mt-0.5 leading-relaxed">
                           {med.instructions[language] || med.instructions.en}
                         </p>
                       </div>
+
+                      {/* Pakistan Generic Salt Reference Box */}
+                      {(pakEntry || genericMatch) && (
+                        <div className="mt-3 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/70 space-y-2 text-start">
+                          <div className="flex items-start justify-between gap-2 flex-wrap">
+                            <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200 inline-flex items-center gap-1.5">
+                              <FlaskConical className="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                              <span>{t.pakMed.referenceBanner}</span>
+                            </p>
+                            {pakEntry && (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 border border-emerald-200 dark:border-emerald-800">
+                                <bdi dir="ltr">{t.pakMed.referenceBrandNote(pakEntry.referenceBrandPricePKR)}</bdi>
+                              </span>
+                            )}
+                          </div>
+
+                          {pakEntry && (
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px]">
+                              <div className="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-200/60 dark:border-emerald-900/60">
+                                <span className="text-slate-500 dark:text-slate-400 block text-[10px]">
+                                  {t.pakMed.activeSalt}
+                                </span>
+                                <bdi dir="ltr" className="font-bold text-slate-900 dark:text-slate-100">
+                                  {pakEntry.activeSalt}
+                                </bdi>
+                              </div>
+                              <div className="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-200/60 dark:border-emerald-900/60">
+                                <span className="text-slate-500 dark:text-slate-400 block text-[10px]">
+                                  {t.pakMed.therapeuticClass}
+                                </span>
+                                <bdi dir="ltr" className="font-semibold text-slate-800 dark:text-slate-200">
+                                  {pakEntry.therapeuticClass}
+                                </bdi>
+                              </div>
+                              <div className="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-200/60 dark:border-emerald-900/60">
+                                <span className="text-slate-500 dark:text-slate-400 block text-[10px]">
+                                  {t.pakMed.dailyCeiling}
+                                </span>
+                                <bdi dir="ltr" className="font-semibold text-slate-800 dark:text-slate-200">
+                                  {pakEntry.adultDailyCeiling}
+                                </bdi>
+                              </div>
+                            </div>
+                          )}
+
+                          {pakEntry && pakEntry.affordablePakistaniGenerics.length > 0 && (
+                            <div className="pt-0.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block mb-1">
+                                {t.pakMed.localAlternatives}
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {pakEntry.affordablePakistaniGenerics.map((alt) => (
+                                  <span
+                                    key={alt.brandName}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800"
+                                  >
+                                    <bdi dir="ltr">
+                                      {alt.brandName} (~PKR {alt.estimatedPricePKR})
+                                    </bdi>
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
