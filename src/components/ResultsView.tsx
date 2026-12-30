@@ -45,6 +45,7 @@ import {
   isRecordPendingPharmacistVerification
 } from "@/lib/cds";
 import { getLocalizedRedFlagLevel, getLocalizedSeverity, getTranslations } from "@/lib/i18n";
+import { localizeFrequency, localizePatientShortName } from "@/lib/clinicalUrdu";
 import { lookupPakistanMedicine } from "@/lib/pakMedicineDb";
 import { validateExtractedDocument } from "@/lib/validation";
 import {
@@ -67,7 +68,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   const { language, activePatientId, activePatient, ttsNotice, clearTtsNotice } = useAccessibility();
   const { showToast } = useToast();
   const t = getTranslations(language);
-  const patientShortName = activePatient?.name?.split(" (")[0].trim() || t.common.patient;
+  const patientShortName = localizePatientShortName(activePatient?.name || t.common.patient, language);
   const [activeSubTab, setActiveSubTab] = useState<"clinical" | "generics">("clinical");
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
@@ -781,7 +782,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             )}
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                            {med.frequency} • {med.duration}
+                            {localizeFrequency(med.frequency, language)} • <bdi dir="ltr">{med.duration}</bdi>
                           </p>
                         </div>
 

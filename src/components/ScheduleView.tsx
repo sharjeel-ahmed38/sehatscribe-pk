@@ -15,6 +15,7 @@ import { TTSButton } from "./TTSButton";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
 import { getTranslations } from "@/lib/i18n";
+import { localizePatientName, localizePatientShortName } from "@/lib/clinicalUrdu";
 
 export const ScheduleView: React.FC = () => {
   const { language, activePatientId, activePatient } = useAccessibility();
@@ -27,8 +28,8 @@ export const ScheduleView: React.FC = () => {
   const [copied, setCopied] = useState(false);
 
   const isLoading = loadedPatientId !== activePatientId;
-  const patientDisplayName = activePatient?.name || t.common.patient;
-  const patientShortName = patientDisplayName.split(" (")[0].trim() || patientDisplayName;
+  const patientDisplayName = localizePatientName(activePatient?.name || t.common.patient, language);
+  const patientShortName = localizePatientShortName(activePatient?.name || t.common.patient, language);
 
   useEffect(() => {
     let cancelled = false;

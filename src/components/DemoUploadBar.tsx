@@ -14,6 +14,7 @@ import {
 import { createSamplePrescriptionCanvas, createSampleLabReportCanvas } from "@/lib/sampleCanvases";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { getTranslations } from "@/lib/i18n";
+import { localizePatientShortName } from "@/lib/clinicalUrdu";
 
 interface DemoUploadBarProps {
   onImageSelected: (
@@ -82,7 +83,7 @@ export const DemoUploadBar: React.FC<DemoUploadBarProps> = ({ onImageSelected, i
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const patientShortName = activePatient?.name?.split(" (")[0].trim() || t.common.patient;
+  const patientShortName = localizePatientShortName(activePatient?.name || t.common.patient, language);
 
   const loadSample1 = async () => {
     setUploadError(null);

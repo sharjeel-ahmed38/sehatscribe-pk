@@ -5,6 +5,7 @@ import { FileText, FlaskConical, ShieldCheck, AlertTriangle, GitCompare } from "
 import { DocumentAnalysisResult } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { getTranslations } from "@/lib/i18n";
+import { localizePatientShortName } from "@/lib/clinicalUrdu";
 import { ResultsView } from "./ResultsView";
 import { LabTrendsCard } from "./LabTrendsCard";
 
@@ -13,7 +14,7 @@ export const HistoryView: React.FC = () => {
   const t = getTranslations(language);
   const [records, setRecords] = useState<DocumentAnalysisResult[]>([]);
   const [selectedRecord, setSelectedRecord] = useState<DocumentAnalysisResult | null>(null);
-  const patientShortName = activePatient?.name?.split(" (")[0].trim() || t.common.patient;
+  const patientShortName = localizePatientShortName(activePatient?.name || t.common.patient, language);
 
   useEffect(() => {
     fetch(`/api/db?type=records&patientId=${activePatientId}`)

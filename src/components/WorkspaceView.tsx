@@ -10,6 +10,7 @@ import { DocumentAnalysisResult, AgentStepTrace, TelemetryInfo } from "@/lib/typ
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
 import { getTranslations } from "@/lib/i18n";
+import { localizeAllergy, localizePatientShortName } from "@/lib/clinicalUrdu";
 import { AlertCircle, RefreshCw, Sparkles, ShieldCheck, ShieldAlert, Plus, X, GitCompare, ChevronDown, ChevronUp } from "lucide-react";
 
 interface WorkspaceViewProps {
@@ -37,8 +38,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ onOpenPharmacistQu
   const [patientRecords, setPatientRecords] = useState<DocumentAnalysisResult[]>([]);
   const [showVersionCompare, setShowVersionCompare] = useState(false);
 
-  const patientDisplayName = activePatient?.name || t.common.patient;
-  const patientShortName = patientDisplayName.split(" (")[0].trim() || patientDisplayName;
+  const patientShortName = localizePatientShortName(activePatient?.name || t.common.patient, language);
 
   useEffect(() => {
     let cancelled = false;
@@ -370,9 +370,9 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ onOpenPharmacistQu
             allergies.map((tag) => (
               <span
                 key={tag}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-900/70"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-semibold bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-900/70 leading-normal ${language === "urdu" ? "text-[13px]" : "text-xs"}`}
               >
-                <bdi dir="ltr">{tag}</bdi>
+                <span>{localizeAllergy(tag, language)}</span>
                 <button
                   type="button"
                   data-compact-btn

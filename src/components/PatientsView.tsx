@@ -21,6 +21,14 @@ import {
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
 import { getLocalizedGender, getLocalizedRelationship, getTranslations } from "@/lib/i18n";
+import {
+  localizeAllergy,
+  localizeCondition,
+  localizeFrequency,
+  localizePatientName,
+  localizePatientShortName,
+  localizePersonName
+} from "@/lib/clinicalUrdu";
 import { DocumentAnalysisResult, PatientProfile, PregnancyStatus } from "@/lib/types";
 import { LabTrendsCard } from "./LabTrendsCard";
 
@@ -320,7 +328,7 @@ export const PatientsView: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowRegister((prev) => !prev)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0D9488] hover:bg-teal-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors shrink-0"
+          className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0D9488] hover:bg-teal-700 text-white font-bold shadow-xs transition-colors shrink-0 leading-normal ${language === "urdu" ? "text-[13px] sm:text-sm" : "text-xs sm:text-sm"}`}
         >
           <UserPlus className="w-4 h-4 shrink-0" />
           <span>{showRegister ? t.patients.cancelRegister : t.patients.registerBtn}</span>
@@ -576,8 +584,8 @@ export const PatientsView: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h4 className="font-bold text-sm text-[#0F172A] dark:text-[#F1F5F9] truncate">
-                        <bdi dir="ltr">{p.name}</bdi>
+                      <h4 className={`font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate ${language === "urdu" ? "text-[15px]" : "text-sm"}`}>
+                        {localizePatientName(p.name, language)}
                       </h4>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         <span>{t.patients.ageSummary(p.age)}</span>
@@ -589,36 +597,36 @@ export const PatientsView: React.FC = () => {
                     </div>
 
                     {isActiveWorkspace && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0D9488] text-white shrink-0">
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold bg-[#0D9488] text-white shrink-0 leading-normal ${language === "urdu" ? "text-xs" : "text-[10px]"}`}>
                         <CheckCircle2 className="w-3 h-3 shrink-0" />
                         <span>{t.patients.activeProfileBadge}</span>
                       </span>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                  <div className={`flex flex-wrap gap-1.5 font-bold ${language === "urdu" ? "text-xs" : "text-[10px]"}`}>
                     {isPreg && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800 leading-normal">
                         <Baby className="w-3 h-3 shrink-0" />
                         <span>{t.patients.pregnantBadge}</span>
                       </span>
                     )}
                     {p.renalImpairment && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
+                      <span className="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 leading-normal">
                         {t.patients.renalBadge}
                       </span>
                     )}
                     {p.hepaticImpairment && (
-                      <span className="px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/60 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-800">
+                      <span className="px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-950/60 text-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-800 leading-normal">
                         {t.patients.hepaticBadge}
                       </span>
                     )}
                     {p.allergies.length > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800">
+                      <span className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800 leading-normal">
                         {t.patients.allergyCountBadge(p.allergies.length)}
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 leading-normal">
                       {t.patients.medCountBadge(p.activeMedications.length)}
                     </span>
                   </div>
@@ -635,7 +643,7 @@ export const PatientsView: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#1E293B] pb-4">
                 <div>
                   <h3 className="text-lg font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
-                    <bdi dir="ltr">{effectiveSelectedPatient.name}</bdi>
+                    {localizePatientName(effectiveSelectedPatient.name, language)}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     <span>{t.patients.ageSummary(effectiveSelectedPatient.age)}</span>
@@ -829,9 +837,9 @@ export const PatientsView: React.FC = () => {
                           effectiveSelectedPatient.chronicConditions.map((c) => (
                             <span
                               key={c}
-                              className="px-2 py-0.5 rounded-full bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] font-semibold"
+                              className={`px-2.5 py-1 rounded-full bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] font-semibold leading-normal ${language === "urdu" ? "text-[13px]" : "text-xs"}`}
                             >
-                              <bdi dir="ltr">{c}</bdi>
+                              {localizeCondition(c, language)}
                             </span>
                           ))
                         )}
@@ -850,9 +858,9 @@ export const PatientsView: React.FC = () => {
                           effectiveSelectedPatient.allergies.map((a) => (
                             <span
                               key={a}
-                              className="px-2 py-0.5 rounded-full bg-white dark:bg-[#111827] border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 font-semibold"
+                              className={`px-2.5 py-1 rounded-full bg-white dark:bg-[#111827] border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 font-semibold leading-normal ${language === "urdu" ? "text-[13px]" : "text-xs"}`}
                             >
-                              <bdi dir="ltr">{a}</bdi>
+                              {localizeAllergy(a, language)}
                             </span>
                           ))
                         )}
@@ -865,17 +873,24 @@ export const PatientsView: React.FC = () => {
                         <span>{t.patients.emergencyCardTitle}</span>
                       </span>
                       {effectiveSelectedPatient.emergencyContact ? (
-                        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                          <bdi dir="ltr">{effectiveSelectedPatient.emergencyContact.name}</bdi>
-                          <span className="text-slate-400">—</span>
-                          <span>
+                        <div className="space-y-1">
+                          <div className="font-bold text-[#0F172A] dark:text-[#F1F5F9] text-sm leading-normal">
+                            {localizePersonName(effectiveSelectedPatient.emergencyContact.name, language)}
+                          </div>
+                          <div className="text-xs text-slate-600 dark:text-slate-300 leading-normal">
                             {getLocalizedRelationship(
                               effectiveSelectedPatient.emergencyContact.relationship,
                               language
                             )}
-                          </span>
-                          <span className="text-slate-400">•</span>
-                          <bdi dir="ltr">{effectiveSelectedPatient.emergencyContact.phone}</bdi>
+                          </div>
+                          <div className="pt-0.5">
+                            <span
+                              dir="ltr"
+                              className="inline-block font-mono text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9]"
+                            >
+                              {effectiveSelectedPatient.emergencyContact.phone}
+                            </span>
+                          </div>
                         </div>
                       ) : (
                         <p className="text-slate-500">{t.common.noneRecorded}</p>
@@ -914,15 +929,16 @@ export const PatientsView: React.FC = () => {
                         effectiveSelectedPatient.activeMedications.map((med) => (
                           <div
                             key={med.id}
-                            className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B]"
+                            className="px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] inline-flex flex-wrap items-center gap-2"
                           >
-                            <span dir="ltr" className="inline-flex flex-wrap items-center gap-1.5 text-xs">
-                              <strong className="font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                                {med.name} {med.dosage}
-                              </strong>
-                              <span className="text-slate-500 dark:text-slate-400">
-                                • {med.frequency}
-                              </span>
+                            <bdi
+                              dir="ltr"
+                              className="px-2 py-0.5 rounded-md bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] font-bold text-xs text-[#0F172A] dark:text-[#F1F5F9]"
+                            >
+                              {med.name} {med.dosage}
+                            </bdi>
+                            <span className={language === "urdu" ? "text-[13px] font-medium text-slate-700 dark:text-slate-200 leading-normal" : "text-xs text-slate-500 dark:text-slate-400"}>
+                              {localizeFrequency(med.frequency, language)}
                             </span>
                           </div>
                         ))
@@ -936,7 +952,7 @@ export const PatientsView: React.FC = () => {
             {/* Interactive Recharts Biomarker Trends */}
             <LabTrendsCard
               patientId={effectiveSelectedPatient.id}
-              patientName={effectiveSelectedPatient.name.split(" (")[0]}
+              patientName={localizePatientShortName(effectiveSelectedPatient.name, language)}
             />
 
             {/* Chronological Timeline of Prescriptions & Lab Reports */}

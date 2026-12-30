@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { getTranslations } from "@/lib/i18n";
+import { localizePatientShortName } from "@/lib/clinicalUrdu";
 import { Language } from "@/lib/types";
 
 export type AppTab =
@@ -116,8 +117,9 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
     ];
 
   const isPharmacist = role === "pharmacist";
+  const isUrdu = language === "urdu";
   const patientShortLabel = activePatient
-    ? `${activePatient.name.split(" (")[0].trim()} • ${activePatient.age}y`
+    ? `${localizePatientShortName(activePatient.name, language)} • ${activePatient.age}${isUrdu ? " سال" : "y"}`
     : t.common.loading;
 
   return (
@@ -157,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                     type="button"
                     data-compact-btn
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${active
+                    className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap leading-normal ${isUrdu ? "text-[13px]" : "text-xs"} ${active
                       ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
                       }`}
@@ -187,17 +189,17 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                 value={activePatient?.id || activePatientId}
                 onChange={(e) => setActivePatientId(e.target.value)}
                 data-compact-btn
-                dir="ltr"
-                className="appearance-none h-9 ps-8 pe-7 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/30 cursor-pointer max-w-[165px] truncate"
+                dir={isUrdu ? "rtl" : "ltr"}
+                className={`appearance-none h-9 ps-8 pe-7 rounded-xl bg-slate-50 dark:bg-[#111827] border border-[#E2E8F0] dark:border-[#1E293B] font-semibold text-[#0F172A] dark:text-[#F1F5F9] hover:border-slate-300 dark:hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/30 cursor-pointer max-w-[175px] truncate leading-normal ${isUrdu ? "text-[13px]" : "text-xs"}`}
               >
                 {patients.length === 0 ? (
                   <option value={activePatientId}>{patientShortLabel}</option>
                 ) : (
                   patients.map((p) => {
-                    const shortName = p.name.split(" (")[0].trim() || p.name;
+                    const shortName = localizePatientShortName(p.name, language);
                     return (
                       <option key={p.id} value={p.id}>
-                        {shortName} • {p.age}y
+                        {shortName} • {p.age}{isUrdu ? " سال" : "y"}
                       </option>
                     );
                   })
@@ -212,7 +214,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
               data-compact-btn
               onClick={() => setRole(isPharmacist ? "caregiver" : "pharmacist")}
               title={t.header.clinicalRole}
-              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap ${isPharmacist
+              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 py-1.5 rounded-xl font-semibold border transition-all whitespace-nowrap leading-normal ${isUrdu ? "text-[13px]" : "text-xs"} ${isPharmacist
                 ? "bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800"
                 : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-300 dark:hover:border-teal-700"
                 }`}
@@ -264,7 +266,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                 aria-expanded={displayOpen}
                 aria-haspopup="dialog"
                 aria-label={t.header.display}
-                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap ${displayOpen || darkMode || highContrast || elderlyMode
+                className={`inline-flex items-center gap-1.5 h-9 px-3.5 py-1.5 rounded-xl font-semibold border transition-all whitespace-nowrap leading-normal ${isUrdu ? "text-[13px]" : "text-xs"} ${displayOpen || darkMode || highContrast || elderlyMode
                   ? "bg-teal-50/80 dark:bg-[#111827] text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800/80"
                   : "bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-[#1E293B] hover:border-slate-300 dark:hover:border-slate-700"
                   }`}

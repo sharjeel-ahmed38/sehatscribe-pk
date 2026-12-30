@@ -14,6 +14,7 @@ import { DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "
 import { useAccessibility } from "@/lib/accessibilityContext";
 import { useToast } from "@/lib/toastContext";
 import { getLocalizedRedFlagLevel, getLocalizedSeverity, getTranslations } from "@/lib/i18n";
+import { localizeAllergy, localizePatientName } from "@/lib/clinicalUrdu";
 import { openPrintableClinicalReport } from "@/lib/reportGenerator";
 
 interface CaregiverDashboardBannerProps {
@@ -104,7 +105,7 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
               {t.caregiverBanner.badge}
             </span>
             <h2 className="text-lg font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
-              <bdi dir="ltr">{patient?.name || t.common.patient}</bdi> — {t.caregiverBanner.headingSuffix}
+              {localizePatientName(patient?.name || t.common.patient, language)} — {t.caregiverBanner.headingSuffix}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               {t.caregiverBanner.subtitle(adherence)}
@@ -229,7 +230,9 @@ export const CaregiverDashboardBanner: React.FC<CaregiverDashboardBannerProps> =
           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
             <strong>{t.caregiverBanner.allergiesLabel}</strong>{" "}
             {patient?.allergies.length ? (
-              <bdi dir="ltr">{patient.allergies.join(", ")}</bdi>
+              patient.allergies
+                .map((a) => localizeAllergy(a, language))
+                .join(language === "urdu" ? "، " : ", ")
             ) : (
               t.common.noneRecorded
             )}
