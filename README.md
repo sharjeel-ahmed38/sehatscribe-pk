@@ -1,59 +1,58 @@
 # 🩺 SehatScribe PK (صحت سکرائب)
-> **DevFest Pakistan 2026 Buildathon Multi-Agent Clinical AI Platform**  
-> *Theme: "Agents of Change" | Clinical Safety, Drug Versioning, & Multilingual Care for Pakistani Families*
+> **SehatScribe PK — AI-Assisted Clinical Decision-Support & Medication Safety Platform**  
+> *Hybrid AI + Deterministic Drug Safety Rules, 3-State Pharmacist Verification, Longitudinal Versioning, & Bilingual Urdu RTL Accessibility*
 
 ---
 
-## 🎯 Problem Statement (Pakistan)
-In Pakistan, over 70% of handwritten doctor prescriptions are difficult for patients and elder caregivers to interpret accurately, leading to dangerous drug-drug interactions (e.g., Ibuprofen/Brufen alongside Aspirin/Loprin inducing severe gastrointestinal hemorrhage), missed allergies, and skipped doses. Meanwhile, brand-name medicines are costly while DRAP-approved Pakistani bioequivalent generics remain underutilized.
+## 🎯 Problem Focus (Pakistan Clinical Care)
+Handwritten prescriptions and complex laboratory reports remain difficult for many patients and family caregivers to interpret reliably—increasing risks of missed drug-drug interactions (e.g., NSAIDs alongside cardioprotective Aspirin or Warfarin, CYP2C19 Clopidogrel+Omeprazole attenuation), documented drug allergies, duplicate active salts sold under multiple Pakistani brand names, and unaddressed lab trends. Meanwhile, DRAP-registered Pakistani bioequivalent generics are frequently overlooked in favor of costlier reference brands.
 
-**SehatScribe PK** combines **Google Gemini Multimodal Vision**, deterministic clinical safety/validation engines, prescription versioning, and Urdu accessibility into a production-ready Next.js 16 application.
+**SehatScribe PK** addresses this with an open-source, clinician-in-the-loop architecture pairing **Google Gemini Multimodal Vision** (strictly scoped to OCR, structured field parsing, and plain multilingual explanations) with a **deterministic server-side Clinical Safety Rules Engine**.
 
 ---
 
-## 🏗️ Multi-Agent & Clinical Safety Architecture
+## 🏗️ Hybrid AI + Deterministic Architecture
 
 ```mermaid
 flowchart TD
-    User["Patient / Caregiver / Pharmacist"] --> Orchestrator["Gemini Multi-Key Orchestrator<br/>(gemini-2.5-flash -> 2.5-flash-lite -> 3.5-flash-lite)"]
+    User["Patient / Caregiver / Pharmacist"] --> Orchestrator["Gemini Multi-Key Vision Parser<br/>(gemini-2.5-flash -> 2.5-flash-lite -> 3.5-flash-lite)"]
 
-    subgraph MultiAgentLoop["SSE Streaming Clinical Pipeline"]
-        Orchestrator --> Agent1["1. Vision & Extraction Agent<br/>(extract_medical_document + JSON auto-retry)"]
-        Agent1 --> Val["Deterministic Extraction Validation<br/>(src/lib/validation.ts)"]
-        Val --> Agent2["2. Clinical Safety & Pharmacist Agent"]
+    subgraph ClinicalPipeline["SSE Streaming Safety & Care Pipeline"]
+        Orchestrator --> Extract["1. Structured OCR & Missing-Field Parsing<br/>(Generic Salt, Strength, Dosage, Frequency, Confidence %)"]
+        Extract --> Val["2. Extraction Validation Engine<br/>(src/lib/validation.ts)"]
+        Val --> Safety["3. Deterministic Safety Rules Engine<br/>(src/lib/safetyEngine.ts + pakMedicineDb.ts)"]
 
-        Agent2 --> ToolA["check_drug_interactions + Versioned Diff<br/>(Mechanism, Evidence Source, Clinical Action)"]
-        Agent2 --> ToolB["find_pakistani_generics<br/>(DRAP bioequivalents & PKR savings)"]
-        Agent2 --> ToolC["triage_red_flags<br/>(Emergency alerts & doctor questions)"]
+        Safety --> RuleA["DDI, Allergy Cross-Reactivity & Duplicate Salt Rules"]
+        Safety --> RuleB["Daily Dose Ceilings & Pregnancy/Renal/Age Precautions"]
+        Safety --> RuleC["Longitudinal Prescription Version Diff (v1 -> v2)"]
+        Safety --> RuleD["DRAP Generic Equivalents & Cross-Visit Lab Trends"]
 
-        ToolA --> Agent3["3. Care & Accessibility Agent"]
-        ToolB --> Agent3
-        ToolC --> Agent3
-
-        Agent3 --> ToolD["save_medication_schedule<br/>(Asia/Karachi daily Subah/Dopehar/Shaam/Raat rollover)"]
-        Agent3 --> ToolE["generate_accessible_summary<br/>(English, Roman Urdu, اردو RTL)"]
+        RuleA --> Queue["4. 3-State Pharmacist Verification Queue<br/>(Pending Review -> Approved / Needs Clarification)"]
+        RuleB --> Queue
+        RuleC --> Care["5. Daily Schedule & Voice-to-Action Assistant<br/>(Asia/Karachi Subah/Dopehar/Shaam/Raat + Urdu RTL)"]
     end
 
-    Agent3 --> LiveUI["AI Transparency Panel, Confidence Dashboard & Clinical Report Export"]
-    LiveUI --> TTS["1-Click 'Suniye / Listen' TTS Audio"]
-    LiveUI --> Chat["Voice-to-Action Follow-Up Agent"]
+    Queue --> Audit["Immutable Clinical Audit Trail + Printable/CSV Export"]
 ```
 
 ---
 
-## 🌟 Key Features & Hardening
+## 🌟 Core Capabilities
 
-1. **Resilient Multi-Key Gemini Routing (`src/lib/gemini.ts`)**:
-   - Rotates automatically across `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, and `GEMINI_API_KEY_3`.
-   - Auto-detects Standard Gemini API vs. Vertex AI Express endpoints and falls back cleanly across `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3.5-flash-lite`, and `gemini-2.0-flash-lite`, with automatic JSON truncation recovery and honest sample fallback on quota exhaustion.
-2. **Prescription Versioning, Safety & Quality Validation**:
-   - Assigns sequential prescription versions (`v1`, `v2`, `v3`...) and diffs **Added**, **Removed / Stopped**, **Dosage Increased / Decreased**, **Frequency Changed**, and **Duplicate Therapy** items.
-   - Outputs structured **Mechanism**, **Evidence Source** (BNF / WHO / DRAP), and **Recommended Clinical Action** on all safety and allergy alerts.
-3. **Serverless-Ready Persistence (`src/lib/db.ts`)**:
-   - Async storage adapter supporting **Upstash Redis REST** (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) for shared multi-instance state on Vercel, with automatic fallback to atomic local JSON (`./data/sehatscribe-db.json` or `/tmp` in containerized environments).
-   - Resolves daily medication schedules using **Pakistan timezone (`Asia/Karachi`)** and auto-rolls over active doses each day so schedules never drop to `0/0` after midnight.
-4. **Role-Protected Mutations, Validation & Rate Limiting**:
-   - HMAC-signed HTTP-only role session cookie (`/api/auth/role`) supporting `caregiver` and `pharmacist` roles, CSRF origin validation, strict Zod schemas on `/api/db`, sliding-window IP rate limiting (`429` + `Retry-After`), and HTTP security headers (`next.config.ts`).
+1. **Hybrid AI + Deterministic Safety Rules Engine (`src/lib/safetyEngine.ts` & `src/lib/pakMedicineDb.ts`)**:
+   - Gemini Vision performs multimodal OCR, missing-field detection, and multilingual explanations only—never autonomous diagnosis or autonomous prescription edits.
+   - Server-side TypeScript clinical rules deterministically evaluate major drug-drug interactions (`Warfarin + Aspirin/NSAID`, `NSAID + Aspirin`, `Clopidogrel + Omeprazole`, `ACE-Inhibitor + K-Sparing Diuretic`), allergy cross-reactivity (`Penicillin`, `Sulfa`, `NSAID/Salicylate`), duplicate active salts across local Pakistani brands (e.g., `Panadol` + `Calpol`), 24-hour dosage ceilings (`Paracetamol > 4,000mg/day`), pregnancy/renal/hepatic/age precautions, and `Needs Manual Verification` flagging for low-confidence (`<85%`) handwriting.
+2. **3-State Pharmacist Verification Workflow & Audit Trail (`src/components/PharmacistQueueView.tsx`)**:
+   - AI-extracted prescriptions always start as `Pending Review` (never auto-approved).
+   - Authenticated pharmacist demo sessions can edit extracted medicines, re-run deterministic safety checks, transition records to `Approved` or `Needs Clarification` (with required doctor clarification notes), and log every transition in an immutable audit trail.
+3. **Side-by-Side Prescription Version Comparison (`src/components/PrescriptionDiffView.tsx`)**:
+   - Tracks `v1`, `v2`, `v3`... prescription versions per patient, highlighting **Added**, **Discontinued**, **Dosage / Frequency Changed**, **Brand Switched (Same Salt)**, and **Cross-Visit Lab Context**.
+4. **Expanded Lab Analyzer, Recharts Trends & Clinical Analytics (`src/components/LabTrendsCard.tsx` & `src/components/AnalyticsView.tsx`)**:
+   - Captures structured panels (`CBC`, `HbA1c`, `FBS/RBS`, `Lipid Profile`, `LFT`, `RFT`, `Thyroid`, `Vitamin D`, `Vitamin B12`, `Electrolytes`) preserving printed lab-specific reference ranges and visualizing multi-visit trajectories alongside a Clinical Analytics dashboard and CSV dataset export.
+5. **Complete Patient Profiles & Bilingual Urdu RTL Accessibility (`src/components/PatientsView.tsx` & `src/lib/i18n.ts`)**:
+   - Full patient management (live search, registration with duplicate warnings, conditions, allergies, pregnancy/renal/hepatic flags, emergency contacts, and timeline) paired with English, Roman Urdu, and full RTL Urdu (`اردو`), High-Contrast, Elderly Large Text, and TTS audio readouts.
+6. **Automated Test Suite (`src/lib/__tests__/safetyEngine.test.ts`)**:
+   - Deterministic Vitest unit suite (`npm test`) covering clean passes, allergy conflicts, duplicate salts, daily dose ceilings, drug interactions, pregnancy/renal triggers, and manual verification flags.
 
 ---
 
@@ -82,17 +81,19 @@ DOCKER_BUILD=0
 PORT=3000
 ```
 
-Start development server:
+Run tests, typecheck, and dev server:
 ```bash
+npm test
+npx tsc --noEmit
 npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
-## 🐳 Docker / Google Cloud Run Deployment
+## 🐳 Docker / Cloud Run Deployment
 
-`Dockerfile` sets `ENV DOCKER_BUILD=1` prior to `npm run build`, enabling Next.js `output: "standalone"` in `next.config.ts`. For local manual standalone builds, run with `DOCKER_BUILD=1 npm run build`.
+`Dockerfile` sets `ENV DOCKER_BUILD=1` prior to `npm run build`, enabling Next.js `output: "standalone"` in `next.config.ts`. For local manual standalone builds, run `DOCKER_BUILD=1 npm run build`.
 
 ```bash
 gcloud run deploy sehat-scribe-pk \

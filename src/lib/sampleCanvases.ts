@@ -118,7 +118,7 @@ export function createSamplePrescriptionCanvas(): Promise<string> {
     // Footer
     ctx.font = "13px 'Segoe UI', Tahoma, sans-serif";
     ctx.fillStyle = "#94A3B8";
-    ctx.fillText("This prescription generated for DevFest 2026 SehatScribe clinical agent validation.", 55, 1140);
+    ctx.fillText("Synthetic clinical sample generated for SehatScribe PK safety validation.", 55, 1140);
 
     resolve(canvas.toDataURL("image/png"));
   });

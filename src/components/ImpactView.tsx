@@ -16,8 +16,10 @@ import {
   Activity
 } from "lucide-react";
 import { DocumentAnalysisResult, MedicationScheduleItem } from "@/lib/types";
+import { useAccessibility } from "@/lib/accessibilityContext";
 
 export const ImpactView: React.FC = () => {
+  const { language } = useAccessibility();
   const [metrics, setMetrics] = useState({
     totalSavingsPKR: 0,
     interactionsPrevented: 0,
@@ -101,7 +103,7 @@ export const ImpactView: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-200 border border-teal-400/30 px-3 py-1 rounded-full">
-              DevFest Pakistan 2026 • Buildathon &quot;Agents of Change&quot;
+              {language === "urdu" ? "کلینیکل سیفٹی پلیٹ فارم" : "Clinical Decision-Support"}
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold mt-3 tracking-tight">
               SehatScribe PK — Clinical &amp; Economic Impact
@@ -282,7 +284,7 @@ export const ImpactView: React.FC = () => {
         </div>
       </div>
 
-      {/* Multi-Agent Architecture Technical Blueprint for Judges */}
+      {/* Multi-Agent & Deterministic Clinical Safety Architecture */}
       <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-6 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/70 px-2.5 py-1 rounded-full border border-teal-200 dark:border-teal-800/70">
@@ -346,7 +348,7 @@ export const ImpactView: React.FC = () => {
         <div className="p-5 rounded-2xl bg-teal-50/60 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/70">
           <div className="flex items-center gap-2 text-teal-900 dark:text-teal-200 font-bold text-sm">
             <Cloud className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-            <span>Google Cloud Credits &amp; Token Efficiency Strategy</span>
+            <span>Token Efficiency &amp; Resilient Inference Strategy</span>
           </div>
           <p className="text-xs text-teal-800 dark:text-teal-300/90 mt-1 leading-relaxed">
             Supporting multi-key rotation across standard Gemini (`AIza...`/`AQ...`) and Vertex AI Express keys with real-time token/cost telemetry,
@@ -362,10 +364,10 @@ export const ImpactView: React.FC = () => {
             Enterprise Scale Blueprint
           </span>
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50 mt-2">
-            6-Phase Production Roadmap (Hackathon MVP → National Scale)
+            6-Phase Production Architecture Roadmap
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Zero-setup judge experience today, cleanly architected to graduate into hospital-grade national infrastructure.
+            Zero-setup clinical decision-support today, cleanly architected to graduate into hospital-grade national infrastructure.
           </p>
         </div>
 

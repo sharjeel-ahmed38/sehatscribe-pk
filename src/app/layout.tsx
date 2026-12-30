@@ -17,9 +17,15 @@ const notoSansArabic = Noto_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: "SehatScribe PK — AI Clinical Safety & Prescription Scribe",
+  title: "SehatScribe PK — AI-Assisted Clinical Decision-Support & Medication Safety Platform",
   description:
-    "DevFest Pakistan 2026 Buildathon: Calm, high-trust multi-agent clinical intelligence, Urdu accessibility, and drug safety for Pakistani families."
+    "SehatScribe PK — AI-Assisted Clinical Decision-Support & Medication Safety Platform with hybrid deterministic drug safety rules, prescription versioning, lab trend analytics, and Urdu RTL accessibility.",
+  openGraph: {
+    title: "SehatScribe PK — AI-Assisted Clinical Decision-Support & Medication Safety Platform",
+    description:
+      "Hybrid AI + deterministic medication safety, pharmacist review workflow, lab biomarker trends, and Urdu RTL care for Pakistani patients.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({
