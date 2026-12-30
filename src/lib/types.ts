@@ -7,9 +7,13 @@ export interface ClinicalAuditLogEntry {
   id: string;
   recordId: string;
   patientId: string;
-  actorRole: "pharmacist" | "caregiver";
+  actorRole: "pharmacist" | "caregiver" | "system";
   actorName?: string;
-  action: "edited_medicine" | "approved_signoff";
+  action:
+    | "edited_medicine"
+    | "approved_signoff"
+    | "needs_clarification"
+    | "ai_extracted";
   previousValue?: string;
   newValue?: string;
   clinicalNote?: string;
@@ -50,9 +54,10 @@ export interface ExtractionValidationSummary {
 }
 
 export interface PharmacistReviewMeta {
-  status: "pending_review" | "approved";
+  status: "pending_review" | "approved" | "needs_clarification";
   reviewedAt?: string;
   reviewedBy?: string;
+  clarificationNote?: string;
 }
 
 export type PregnancyStatus = "not_applicable" | "pregnant" | "lactating" | "none";

@@ -357,6 +357,10 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                     <>
                       <ShieldCheck className="w-3 h-3 shrink-0" /> {t.results.verificationCompleted}
                     </>
+                  ) : record.pharmacistReview?.status === "needs_clarification" ? (
+                    <>
+                      <AlertTriangle className="w-3 h-3 shrink-0" /> {t.queue.clarificationStatus}
+                    </>
                   ) : (
                     <>
                       <AlertTriangle className="w-3 h-3 shrink-0" /> {t.results.verificationPending}

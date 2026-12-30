@@ -42,6 +42,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ chatHistory: await SehatDatabase.getChatHistory(patientId) });
   }
 
+  if (type === "analytics") {
+    return NextResponse.json({ analytics: await SehatDatabase.getClinicalAnalytics() });
+  }
+
   const [patients, records, schedules, impact, auditLogs, chatHistory] = await Promise.all([
     SehatDatabase.getPatients(),
     SehatDatabase.getRecords(patientId),
@@ -114,12 +118,16 @@ export async function POST(req: NextRequest) {
   const payload = parsedResult.data;
 
   // Role authorization enforcement
-  if (payload.action === "verifyMedicine" || payload.action === "approveRecord") {
+  if (
+    payload.action === "verifyMedicine" ||
+    payload.action === "approveRecord" ||
+    payload.action === "requestClarification"
+  ) {
     if (session.role !== "pharmacist") {
       return NextResponse.json(
         {
           error:
-            "Pharmacist role required. Switch to the Pharmacist role in the header to verify or approve clinical records.",
+            "Pharmacist role required. Switch to the Pharmacist role in the header to verify, flag clarification, or approve clinical records.",
           code: "FORBIDDEN_ROLE",
         },
         { status: 403 }
@@ -225,6 +233,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         record: approved,
+        auditLogs: await SehatDatabase.getAuditLogs(payload.patientId),
+      });
+    }
+
+    if (payload.action === "requestClarification") {
+      const clarified = await SehatDatabase.requestRecordClarification(
+        payload.recordId,
+        payload.patientId,
+        payload.reviewerName || session.displayName,
+        payload.clarificationNote
+      );
+      if (!clarified) {
+        return NextResponse.json(
+          { error: "Record not found", code: "RECORD_NOT_FOUND" },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        record: clarified,
         auditLogs: await SehatDatabase.getAuditLogs(payload.patientId),
       });
     }

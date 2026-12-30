@@ -12,6 +12,7 @@ import { ImpactView } from "@/components/ImpactView";
 import { CaregiverDashboardBanner } from "@/components/CaregiverDashboardBanner";
 import { PharmacistQueueView } from "@/components/PharmacistQueueView";
 import { PatientsView } from "@/components/PatientsView";
+import { AnalyticsView } from "@/components/AnalyticsView";
 import { ShieldCheck } from "lucide-react";
 
 function SehatScribeShell() {
@@ -45,6 +46,7 @@ function SehatScribeShell() {
         )}
 
         {activeTab === "queue" && <PharmacistQueueView />}
+        {activeTab === "analytics" && <AnalyticsView />}
         {activeTab === "history" && <HistoryView />}
         {activeTab === "impact" && <ImpactView />}
       </main>

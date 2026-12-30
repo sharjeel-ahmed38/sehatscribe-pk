@@ -14,7 +14,8 @@ import {
   ShieldCheck,
   Lock,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  MessageSquareWarning
 } from "lucide-react";
 import { ClinicalAuditLogEntry, DocumentAnalysisResult, MedicationScheduleItem, PatientProfile } from "@/lib/types";
 import { useAccessibility } from "@/lib/accessibilityContext";
@@ -37,6 +38,10 @@ export const PharmacistQueueView: React.FC = () => {
   const [editStrength, setEditStrength] = useState("");
   const [editNote, setEditNote] = useState("");
   const [signOffNotes, setSignOffNotes] = useState<Record<string, string>>({});
+  const [clarifyNotes, setClarifyNotes] = useState<Record<string, string>>({});
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending_review" | "needs_clarification" | "approved"
+  >("all");
   const [openAuditIds, setOpenAuditIds] = useState<Record<string, boolean>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -190,11 +195,60 @@ export const PharmacistQueueView: React.FC = () => {
       if (data.auditLogs) setAuditLogs(data.auditLogs);
       setSignOffNotes((prev) => ({ ...prev, [recordId]: "" }));
       setOpenAuditIds((prev) => ({ ...prev, [recordId]: true }));
-      const successMsg = `Record ${recordId} approved & signed off.`;
+      const successMsg = `Record ${recordId} transitioned → Approved.`;
       setStatusMessage(successMsg);
       showToast({ variant: "success", title: t.queue.verifiedStatus, message: successMsg });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Network error while approving record.";
+      setErrorMessage(msg);
+      showToast({ variant: "error", title: "Network Error", message: msg });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRequestClarification = async (recordId: string) => {
+    if (busyId) return;
+    const note = (clarifyNotes[recordId] || "").trim();
+    if (note.length < 5) {
+      setErrorMessage(t.queue.clarificationRequiredError);
+      showToast({
+        variant: "warning",
+        title: t.queue.clarificationStatus,
+        message: t.queue.clarificationRequiredError
+      });
+      return;
+    }
+
+    setBusyId(`clarify-${recordId}`);
+    setStatusMessage(null);
+    setErrorMessage(null);
+    try {
+      const res = await fetch("/api/db", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "requestClarification",
+          patientId: activePatientId,
+          recordId,
+          reviewerName: "Dr. Ayesha Khan, PharmD",
+          clarificationNote: note
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.record) {
+        notifyHttpFailure(res.status, "Failed to request doctor clarification.", data?.error);
+        return;
+      }
+      setRecords((prev) => prev.map((r) => (r.id === recordId ? data.record : r)));
+      if (data.auditLogs) setAuditLogs(data.auditLogs);
+      setClarifyNotes((prev) => ({ ...prev, [recordId]: "" }));
+      setOpenAuditIds((prev) => ({ ...prev, [recordId]: true }));
+      const successMsg = `Record ${recordId} transitioned → Needs Clarification (note sent for doctor review).`;
+      setStatusMessage(successMsg);
+      showToast({ variant: "warning", title: t.queue.clarificationStatus, message: successMsg });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Network error while requesting clarification.";
       setErrorMessage(msg);
       showToast({ variant: "error", title: "Network Error", message: msg });
     } finally {
@@ -218,8 +272,22 @@ export const PharmacistQueueView: React.FC = () => {
   const rxRecords = records.filter(
     (r) => r.documentType === "prescription" || (r.medicines && r.medicines.length > 0)
   );
-  const pendingCount = rxRecords.filter((r) => r.pharmacistReview?.status !== "approved").length;
-  const verifiedCount = rxRecords.length - pendingCount;
+  const pendingCount = rxRecords.filter(
+    (r) => (r.pharmacistReview?.status || "pending_review") === "pending_review"
+  ).length;
+  const clarificationCount = rxRecords.filter(
+    (r) => r.pharmacistReview?.status === "needs_clarification"
+  ).length;
+  const verifiedCount = rxRecords.filter(
+    (r) => r.pharmacistReview?.status === "approved"
+  ).length;
+
+  const filteredRxRecords =
+    statusFilter === "all"
+      ? rxRecords
+      : rxRecords.filter(
+          (r) => (r.pharmacistReview?.status || "pending_review") === statusFilter
+        );
 
   return (
     <section className="space-y-6 text-start">
@@ -248,10 +316,38 @@ export const PharmacistQueueView: React.FC = () => {
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-900/70">
               {t.queue.pendingBadge(pendingCount)}
             </span>
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-900/70">
+              {t.queue.clarificationBadge(clarificationCount)}
+            </span>
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/70">
               {t.queue.verifiedBadge(verifiedCount)}
             </span>
           </div>
+        </div>
+
+        {/* 3-State Filter Bar */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: "all", label: `${t.queue.filterAll} (${rxRecords.length})` },
+              { id: "pending_review", label: `${t.queue.pendingStatus} (${pendingCount})` },
+              { id: "needs_clarification", label: `${t.queue.clarificationStatus} (${clarificationCount})` },
+              { id: "approved", label: `${t.queue.verifiedStatus} (${verifiedCount})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setStatusFilter(f.id)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                statusFilter === f.id
+                  ? "bg-[#0D9488] text-white border-[#0D9488]"
+                  : "bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-600 dark:text-slate-300 border-[#E2E8F0] dark:border-[#1E293B] hover:border-teal-400"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
         {role !== "pharmacist" && (
@@ -284,14 +380,16 @@ export const PharmacistQueueView: React.FC = () => {
           </div>
         )}
 
-        {rxRecords.length === 0 ? (
+        {filteredRxRecords.length === 0 ? (
           <p className="text-xs text-slate-500 dark:text-slate-400 py-8 bg-[#F8FAFC] dark:bg-[#0B1120] rounded-xl text-center border border-[#E2E8F0] dark:border-[#1E293B]">
             {t.queue.emptyQueue}
           </p>
         ) : (
           <div className="space-y-4">
-            {rxRecords.map((rec) => {
-              const isApproved = rec.pharmacistReview?.status === "approved";
+            {filteredRxRecords.map((rec) => {
+              const reviewStatus = rec.pharmacistReview?.status || "pending_review";
+              const isApproved = reviewStatus === "approved";
+              const needsClarification = reviewStatus === "needs_clarification";
               const alertCount = rec.interactions?.length || 0;
               const recordAuditTrail = getRecordAuditTrail(rec);
               const isAuditOpen = Boolean(openAuditIds[rec.id]);
@@ -322,11 +420,20 @@ export const PharmacistQueueView: React.FC = () => {
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
                             isApproved
                               ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70"
-                              : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-900/70"
+                              : needsClarification
+                                ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 border-rose-200 dark:border-rose-900/70"
+                                : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-900/70"
                           }`}
                         >
-                          {!isApproved && <Lock className="w-3 h-3 shrink-0" />}
-                          <span>{isApproved ? t.queue.verifiedStatus : t.cds.pendingPharmacistLock}</span>
+                          {!isApproved && !needsClarification && <Lock className="w-3 h-3 shrink-0" />}
+                          {needsClarification && <MessageSquareWarning className="w-3 h-3 shrink-0" />}
+                          <span>
+                            {isApproved
+                              ? t.queue.verifiedStatus
+                              : needsClarification
+                                ? t.queue.clarificationStatus
+                                : t.queue.pendingStatus}
+                          </span>
                         </span>
                         {alertCount > 0 && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/70">
@@ -380,8 +487,18 @@ export const PharmacistQueueView: React.FC = () => {
                     </div>
                   </div>
 
+                  {needsClarification && rec.pharmacistReview?.clarificationNote && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-xs text-rose-900 dark:text-rose-200 space-y-1">
+                      <span className="font-bold flex items-center gap-1.5">
+                        <MessageSquareWarning className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                        <span>{t.queue.clarificationSentBanner}</span>
+                      </span>
+                      <p className="font-medium ps-5">{rec.pharmacistReview.clarificationNote}</p>
+                    </div>
+                  )}
+
                   {!isApproved && (
-                    <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                       <input
                         type="text"
                         value={signOffNotes[rec.id] || ""}
@@ -389,8 +506,34 @@ export const PharmacistQueueView: React.FC = () => {
                           setSignOffNotes((prev) => ({ ...prev, [rec.id]: e.target.value }))
                         }
                         placeholder={t.cds.signOffNotePlaceholder}
-                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/25"
+                        className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-500/25"
                       />
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={clarifyNotes[rec.id] || ""}
+                          onChange={(e) =>
+                            setClarifyNotes((prev) => ({ ...prev, [rec.id]: e.target.value }))
+                          }
+                          placeholder={t.queue.clarificationPlaceholder}
+                          aria-label={t.queue.clarificationNoteLabel}
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs focus:outline-none focus:border-rose-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={busyId === `clarify-${rec.id}`}
+                          onClick={() => handleRequestClarification(rec.id)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white transition-colors shrink-0"
+                        >
+                          <MessageSquareWarning className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {busyId === `clarify-${rec.id}`
+                              ? t.queue.sendingClarification
+                              : t.queue.requestClarification}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   )}
 
@@ -582,10 +725,22 @@ export const PharmacistQueueView: React.FC = () => {
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border border-teal-200 dark:border-teal-800/80 font-semibold text-[10px]">
+                                  <span
+                                    className={`px-2 py-0.5 rounded font-semibold text-[10px] border ${
+                                      entry.action === "approved_signoff"
+                                        ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80"
+                                        : entry.action === "needs_clarification"
+                                          ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80"
+                                          : "bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800/80"
+                                    }`}
+                                  >
                                     {entry.action === "approved_signoff"
                                       ? t.queue.signOffTag
-                                      : t.queue.medicineEditTag}
+                                      : entry.action === "needs_clarification"
+                                        ? t.queue.clarificationTag
+                                        : entry.action === "ai_extracted"
+                                          ? t.queue.aiExtractedTag
+                                          : t.queue.medicineEditTag}
                                   </span>
                                   <bdi dir="ltr" className="font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                                     {entry.actorName || entry.actorRole} ({entry.actorRole})
@@ -642,10 +797,22 @@ export const PharmacistQueueView: React.FC = () => {
                 className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-[#E2E8F0] dark:border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border border-teal-200 dark:border-teal-800/80 font-semibold text-[10px] shrink-0">
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold text-[10px] shrink-0 border ${
+                      log.action === "approved_signoff"
+                        ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/80"
+                        : log.action === "needs_clarification"
+                          ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/80"
+                          : "bg-teal-50 dark:bg-teal-950/60 text-[#0D9488] dark:text-teal-300 border-teal-200 dark:border-teal-800/80"
+                    }`}
+                  >
                     {log.action === "approved_signoff"
                       ? t.queue.signOffTag
-                      : t.queue.medicineEditTag}
+                      : log.action === "needs_clarification"
+                        ? t.queue.clarificationTag
+                        : log.action === "ai_extracted"
+                          ? t.queue.aiExtractedTag
+                          : t.queue.medicineEditTag}
                   </span>
                   <bdi dir="ltr" className="font-medium text-[#0F172A] dark:text-[#F1F5F9]">
                     {log.summary}

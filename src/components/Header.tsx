@@ -23,7 +23,14 @@ import { useAccessibility } from "@/lib/accessibilityContext";
 import { getTranslations } from "@/lib/i18n";
 import { Language } from "@/lib/types";
 
-export type AppTab = "workspace" | "patients" | "schedule" | "queue" | "history" | "impact";
+export type AppTab =
+  | "workspace"
+  | "patients"
+  | "schedule"
+  | "queue"
+  | "analytics"
+  | "history"
+  | "impact";
 
 interface HeaderProps {
   activeTab: AppTab;
@@ -99,6 +106,12 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
         label: t.header.queueTab,
         mobileLabel: t.header.mobileQueue,
         icon: ClipboardCheck
+      },
+      {
+        id: "analytics",
+        label: t.header.analyticsTab,
+        mobileLabel: t.header.mobileAnalytics,
+        icon: BarChart3
       }
     ];
 
@@ -144,13 +157,20 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
                     type="button"
                     data-compact-btn
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${active
+                    className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${active
                       ? "bg-white dark:bg-[#1E293B] text-[#0D9488] dark:text-teal-300 shadow-2xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
                       }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tab.label}</span>
+                    {tab.id === "queue" ? (
+                      <>
+                        <span className="hidden xl:inline">{tab.label}</span>
+                        <span className="xl:hidden">{tab.mobileLabel}</span>
+                      </>
+                    ) : (
+                      <span>{tab.label}</span>
+                    )}
                   </button>
                 );
               })}
@@ -467,15 +487,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab }) => {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] grid grid-cols-5 px-1 no-print"
       >
-        {[
-          ...primaryTabs,
-          {
-            id: "history" as AppTab,
-            label: t.header.historyTab,
-            mobileLabel: t.header.mobileHistory,
-            icon: FolderHeart
-          }
-        ].map((item) => {
+        {primaryTabs.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (

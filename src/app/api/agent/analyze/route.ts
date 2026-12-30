@@ -447,15 +447,46 @@ export async function POST(req: NextRequest) {
           safetyEvaluation.requiresPharmacistSignOff ||
           validation.status === "needs_review";
 
+        const recordId = `rec-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+        const nowIso = new Date().toISOString();
+        const isPrescription = (extractedDoc.documentType || "prescription") === "prescription";
+
+        // Strict HITL Policy: AI-extracted prescriptions ALWAYS start as "pending_review" and are NEVER auto-approved.
+        const initialStatus = isPrescription
+          ? "pending_review"
+          : needsVerification
+            ? "pending_review"
+            : "approved";
+
+        const initialAuditEntry = isPrescription
+          ? [
+              {
+                id: `audit-ai-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+                recordId,
+                patientId,
+                actorRole: "system" as const,
+                actorName: `AI Extraction (${modelUsed})`,
+                action: "ai_extracted" as const,
+                previousValue: "unprocessed",
+                newValue: "pending_review",
+                clinicalNote: needsVerification
+                  ? "AI extraction completed with safety/verification flags; queued as Pending Review for pharmacist verification."
+                  : "AI extraction completed; queued as Pending Review (prescriptions never auto-approve).",
+                summary: `AI extracted prescription ${prescriptionVersion || ""} → Pending Review`,
+                timestamp: nowIso,
+              },
+            ]
+          : [];
+
         const finalRecord: DocumentAnalysisResult = {
-          id: `rec-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          id: recordId,
           patientId,
           documentType: extractedDoc.documentType || "prescription",
           doctorOrLabInfo: extractedDoc.doctorOrLabInfo || {
             doctorName: "Attending Physician",
             clinicOrLabName: "Medical Center",
             specialty: "General Medicine",
-            date: new Date().toISOString().split("T")[0]
+            date: nowIso.split("T")[0]
           },
           medicines: enrichedMedicines,
           biomarkers: enrichedBiomarkers,
@@ -465,17 +496,19 @@ export async function POST(req: NextRequest) {
           doctorQuestions: triage.doctorQuestions,
           summary: finalSummary,
           totalMonthlySavingsPKR: genericMatches.totalMonthlySavingsPKR,
-          rawAnalysisTimestamp: new Date().toISOString(),
+          rawAnalysisTimestamp: nowIso,
           thumbnailBase64: imageBase64.substring(0, 1000),
           telemetry,
           prescriptionVersion,
           prescriptionDiff,
           validation,
           pharmacistReview: {
-            status: needsVerification ? "pending_review" : "approved",
-            ...(needsVerification ? {} : { reviewedAt: new Date().toISOString(), reviewedBy: "Auto-Verified (High Confidence)" })
+            status: initialStatus,
+            ...(!isPrescription && initialStatus === "approved"
+              ? { reviewedAt: nowIso, reviewedBy: "Auto-Verified (Normal Lab Markers)" }
+              : {})
           },
-          auditTrail: []
+          auditTrail: initialAuditEntry
         };
 
         if (streamClosed) {

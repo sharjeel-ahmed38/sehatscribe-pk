@@ -37,12 +37,14 @@ export interface UiTranslations {
     patientsTab: string;
     scheduleTab: string;
     queueTab: string;
+    analyticsTab: string;
     historyTab: string;
     impactTab: string;
     mobileWorkspace: string;
     mobilePatients: string;
     mobileSchedule: string;
     mobileQueue: string;
+    mobileAnalytics: string;
     mobileHistory: string;
     display: string;
     displayTitle: string;
@@ -174,15 +176,24 @@ export interface UiTranslations {
     subtitle: string;
     pendingBadge: (count: number) => string;
     verifiedBadge: (count: number) => string;
+    clarificationBadge: (count: number) => string;
+    filterAll: string;
     roleNoticePrefix: string;
     roleNoticeSuffix: string;
     switchToPharmacist: string;
     emptyQueue: string;
     pendingStatus: string;
     verifiedStatus: string;
+    clarificationStatus: string;
     alertsCount: (count: number) => string;
     approveSignOff: string;
     signing: string;
+    requestClarification: string;
+    sendingClarification: string;
+    clarificationNoteLabel: string;
+    clarificationPlaceholder: string;
+    clarificationRequiredError: string;
+    clarificationSentBanner: string;
     verifyEdit: string;
     medicinePlaceholder: string;
     strengthPlaceholder: string;
@@ -194,6 +205,8 @@ export interface UiTranslations {
     noAuditLogs: string;
     signOffTag: string;
     medicineEditTag: string;
+    clarificationTag: string;
+    aiExtractedTag: string;
   };
   chat: {
     title: string;
@@ -278,6 +291,30 @@ export interface UiTranslations {
     latestValueLabel: string;
     changeFromPrior: string;
   };
+  analytics: {
+    title: string;
+    subtitle: string;
+    exportCsvBtn: string;
+    exportCsvSuccess: string;
+    kpiPatients: string;
+    kpiPrescriptions: string;
+    kpiLabs: string;
+    kpiInteractions: string;
+    kpiAllergies: string;
+    kpiReviews: string;
+    chartAlertsTitle: string;
+    chartAlertsSubtitle: string;
+    chartPipelineTitle: string;
+    chartPipelineSubtitle: string;
+    interactionsLabel: string;
+    allergiesLabel: string;
+    duplicatesLabel: string;
+    dosePrecautionLabel: string;
+    pendingLabel: string;
+    approvedLabel: string;
+    clarificationLabel: string;
+    loadingAnalytics: string;
+  };
 }
 
 const EN_TRANSLATIONS: UiTranslations = {
@@ -322,12 +359,14 @@ const EN_TRANSLATIONS: UiTranslations = {
     patientsTab: "Patients",
     scheduleTab: "Schedule",
     queueTab: "Pharmacist Queue",
+    analyticsTab: "Analytics",
     historyTab: "Records & History",
     impactTab: "Impact & Architecture",
     mobileWorkspace: "Workspace",
     mobilePatients: "Patients",
     mobileSchedule: "Schedule",
     mobileQueue: "Queue",
+    mobileAnalytics: "Analytics",
     mobileHistory: "History",
     display: "Display",
     displayTitle: "Display & Accessibility",
@@ -471,29 +510,40 @@ const EN_TRANSLATIONS: UiTranslations = {
     subtitle:
       "Inspect low-confidence handwriting (<85%) and safety flags before final sign-off.",
     pendingBadge: (count) => `Pending Review: ${count}`,
-    verifiedBadge: (count) => `Verified: ${count}`,
+    verifiedBadge: (count) => `Approved: ${count}`,
+    clarificationBadge: (count) => `Needs Clarification: ${count}`,
+    filterAll: "All",
     roleNoticePrefix: "Viewing in",
     roleNoticeSuffix:
-      "mode. Switch to the Pharmacist demo role to edit medicines or sign off records.",
+      "mode. Switch to the Pharmacist demo role to edit medicines, request clarification, or approve records.",
     switchToPharmacist: "Switch to Pharmacist Role",
     emptyQueue:
-      "No scanned prescriptions in the review inbox yet. Analyze a prescription in Workspace to queue it for pharmacist sign-off.",
+      "No prescriptions match this filter yet. Analyze a prescription in Workspace to queue it as Pending Review.",
     pendingStatus: "Pending Review",
-    verifiedStatus: "Verified",
+    verifiedStatus: "Approved",
+    clarificationStatus: "Needs Clarification",
     alertsCount: (count) => `${count} Alert(s)`,
     approveSignOff: "Approve & Sign Off",
-    signing: "Signing...",
+    signing: "Approving...",
+    requestClarification: "Needs Clarification",
+    sendingClarification: "Sending...",
+    clarificationNoteLabel: "Doctor Clarification Note (Required for Needs Clarification):",
+    clarificationPlaceholder: "Specify missing strength, alternative drug request, or dosage query for prescribing doctor...",
+    clarificationRequiredError: "Please enter a clarification note (min 5 characters) before sending back for doctor review.",
+    clarificationSentBanner: "Clarification Requested — Returned for Doctor Review:",
     verifyEdit: "Verify / Edit",
     medicinePlaceholder: "Medicine Name",
     strengthPlaceholder: "Strength",
     saveRecheck: "Save & Re-Check",
     saving: "Saving...",
-    signedOffBy: "Signed off by",
-    auditLogTitle: "Persistent Clinical Audit Log",
+    signedOffBy: "Approved by",
+    auditLogTitle: "Immutable Clinical Verification Audit Log",
     auditEntries: (count) => `${count} entries`,
-    noAuditLogs: "No pharmacist edits or sign-offs logged yet.",
-    signOffTag: "Sign-Off",
+    noAuditLogs: "No verification events logged yet.",
+    signOffTag: "Approved",
     medicineEditTag: "Medicine Edit",
+    clarificationTag: "Clarification",
+    aiExtractedTag: "AI Queued",
   },
   chat: {
     title: "Follow-Up Clinical Assistant",
@@ -584,6 +634,31 @@ const EN_TRANSLATIONS: UiTranslations = {
     latestValueLabel: "Latest Reading",
     changeFromPrior: "vs. prior visit",
   },
+  analytics: {
+    title: "Clinical Safety & Verification Analytics",
+    subtitle:
+      "Live aggregated metrics across all patient records, deterministic safety catches, and the 3-state pharmacist verification pipeline.",
+    exportCsvBtn: "Export Clinical Dataset (CSV)",
+    exportCsvSuccess: "Clinical dataset exported as CSV.",
+    kpiPatients: "Total Patients",
+    kpiPrescriptions: "Prescriptions Analyzed",
+    kpiLabs: "Lab Reports Analyzed",
+    kpiInteractions: "Drug Interactions Caught",
+    kpiAllergies: "Allergy Conflicts Prevented",
+    kpiReviews: "Pending vs. Approved Reviews",
+    chartAlertsTitle: "Safety Alerts Breakdown",
+    chartAlertsSubtitle: "Deterministic catches by clinical rule category",
+    chartPipelineTitle: "Verification Pipeline Status",
+    chartPipelineSubtitle: "3-State prescription verification distribution",
+    interactionsLabel: "Interactions",
+    allergiesLabel: "Allergies",
+    duplicatesLabel: "Duplicate Salts",
+    dosePrecautionLabel: "Dose / Precaution",
+    pendingLabel: "Pending Review",
+    approvedLabel: "Approved",
+    clarificationLabel: "Needs Clarification",
+    loadingAnalytics: "Loading live database analytics...",
+  },
 };
 
 const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
@@ -655,6 +730,11 @@ const ROMAN_URDU_TRANSLATIONS: UiTranslations = {
     labVaryDisclaimer:
       "Tibbi Note: Har laboratory ke reference ranges alag ho sakte hain — hamesha apni asal report par chhape range ke mutabiq parhein.",
   },
+  analytics: {
+    ...EN_TRANSLATIONS.analytics,
+    title: "Clinical Safety aur Verification Analytics",
+    exportCsvBtn: "Clinical Dataset Export Karein (CSV)",
+  },
 };
 
 const URDU_TRANSLATIONS: UiTranslations = {
@@ -699,12 +779,14 @@ const URDU_TRANSLATIONS: UiTranslations = {
     patientsTab: "مریض پروفائلز",
     scheduleTab: "روزانہ شیڈول",
     queueTab: "فارماسسٹ جائزہ",
+    analyticsTab: "تجزیات",
     historyTab: "طبی ریکارڈ",
     impactTab: "کارکردگی اور آرکیٹیکچر",
     mobileWorkspace: "ورک اسپیس",
     mobilePatients: "مریض",
     mobileSchedule: "شیڈول",
     mobileQueue: "جائزہ",
+    mobileAnalytics: "تجزیات",
     mobileHistory: "ریکارڈ",
     display: "ڈسپلے",
     displayTitle: "ڈسپلے اور رسائی",
@@ -848,29 +930,40 @@ const URDU_TRANSLATIONS: UiTranslations = {
     subtitle:
       "حتمی منظوری سے قبل کم اعتماد والی تحریر (<85%) اور حفاظتی انتباہات کا جائزہ لیں۔",
     pendingBadge: (count) => `جائزہ زیر التوا: ${count}`,
-    verifiedBadge: (count) => `تصدیق شدہ: ${count}`,
+    verifiedBadge: (count) => `منظور شدہ: ${count}`,
+    clarificationBadge: (count) => `وضاحت درکار: ${count}`,
+    filterAll: "تمام",
     roleNoticePrefix: "آپ اس وقت",
     roleNoticeSuffix:
-      "موڈ میں ہیں۔ ادویات میں ترمیم یا منظوری کے لیے فارماسسٹ کردار منتخب کریں۔",
+      "موڈ میں ہیں۔ ادویات میں ترمیم، وضاحت طلبی یا منظوری کے لیے فارماسسٹ کردار منتخب کریں۔",
     switchToPharmacist: "فارماسسٹ کردار منتخب کریں",
     emptyQueue:
-      "جائزے کے لیے کوئی نسخہ موجود نہیں ہے۔ ورک اسپیس میں نسخہ اسکین کریں۔",
+      "اس فلٹر میں کوئی نسخہ موجود نہیں ہے۔ ورک اسپیس میں نیا نسخہ اسکین کریں۔",
     pendingStatus: "جائزہ زیر التوا",
-    verifiedStatus: "تصدیق شدہ",
+    verifiedStatus: "منظور شدہ",
+    clarificationStatus: "وضاحت درکار",
     alertsCount: (count) => `${count} انتباہ`,
     approveSignOff: "منظور اور دستخط کریں",
     signing: "منظوری جاری ہے...",
+    requestClarification: "وضاحت درکار ہے",
+    sendingClarification: "بھیجا جا رہا ہے...",
+    clarificationNoteLabel: "ڈاکٹر کے لیے وضاحتی نوٹ (لازمی):",
+    clarificationPlaceholder: "معالج کے لیے خوراک، مقدار یا متبادل دوا کے بارے میں سوال لکھیں...",
+    clarificationRequiredError: "ڈاکٹر کو واپس بھیجنے سے پہلے وضاحتی نوٹ (کم از کم 5 حروف) درج کریں۔",
+    clarificationSentBanner: "وضاحت طلب کر لی گئی — ڈاکٹر کے جائزے کے لیے واپس ارسال:",
     verifyEdit: "تصحیح / تصدیق",
     medicinePlaceholder: "دوا کا نام",
     strengthPlaceholder: "مقدار (mg)",
     saveRecheck: "محفوظ کریں اور دوبارہ جانچیں",
     saving: "محفوظ ہو رہا ہے...",
     signedOffBy: "منظور شدہ از",
-    auditLogTitle: "مستقل کلینیکل آڈٹ لاگ",
+    auditLogTitle: "مستقل کلینیکل تصدیقی آڈٹ لاگ",
     auditEntries: (count) => `${count} اندراجات`,
-    noAuditLogs: "ابھی تک کوئی ترمیم یا منظوری ریکارڈ نہیں ہوئی۔",
+    noAuditLogs: "ابھی تک کوئی تصدیقی کارروائی ریکارڈ نہیں ہوئی۔",
     signOffTag: "حتمی منظوری",
     medicineEditTag: "دوا کی تصحیح",
+    clarificationTag: "وضاحت طلبی",
+    aiExtractedTag: "اے آئی انٹری",
   },
   chat: {
     title: "طبی معاون اور وائس ایکشن ایجنٹ",
@@ -960,6 +1053,31 @@ const URDU_TRANSLATIONS: UiTranslations = {
     noTrendData: "رجحان دیکھنے کے لیے کم از کم ایک لیب رپورٹ اپ لوڈ کریں۔",
     latestValueLabel: "تازہ ترین نتیجہ",
     changeFromPrior: "پچھلے وزٹ کے مقابلے میں",
+  },
+  analytics: {
+    title: "کلینیکل سیفٹی اور تصدیقی تجزیات ڈیش بورڈ",
+    subtitle:
+      "تمام مریضوں کے ریکارڈ، ڈیٹرمینسٹک حفاظتی انتباہات اور تین مرحلہ وار فارماسسٹ تصدیق کی براہِ راست تفصیلات۔",
+    exportCsvBtn: "کلینیکل ڈیٹاسیٹ محفوظ کریں (CSV)",
+    exportCsvSuccess: "کلینیکل ڈیٹاسیٹ CSV فائل میں ڈاؤن لوڈ ہو گیا۔",
+    kpiPatients: "کل مریض",
+    kpiPrescriptions: "تجزیہ شدہ نسخے",
+    kpiLabs: "تجزیہ شدہ لیب رپورٹس",
+    kpiInteractions: "پکڑے گئے ادویاتی تعامل",
+    kpiAllergies: "روکی گئی الرجی کی خرابیاں",
+    kpiReviews: "زیر التوا بمقابلہ منظور شدہ",
+    chartAlertsTitle: "حفاظتی انتباہات کی درجہ بندی",
+    chartAlertsSubtitle: "ہر حفاظتی اصول کے مطابق الرٹس کی تعداد",
+    chartPipelineTitle: "تصدیقی پائپ لائن کی صورتحال",
+    chartPipelineSubtitle: "تین مرحلہ وار فارماسسٹ جائزے کی تقسیم",
+    interactionsLabel: "ادویاتی تعامل",
+    allergiesLabel: "الرجی",
+    duplicatesLabel: "مکرر سالٹ",
+    dosePrecautionLabel: "خوراک / احتیاط",
+    pendingLabel: "جائزہ زیر التوا",
+    approvedLabel: "منظور شدہ",
+    clarificationLabel: "وضاحت درکار",
+    loadingAnalytics: "لائیو ڈیٹابیس تجزیات لوڈ ہو رہے ہیں...",
   },
 };
 

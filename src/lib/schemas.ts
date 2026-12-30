@@ -76,4 +76,15 @@ export const DbPostSchema = z.discriminatedUnion("action", [
     reviewerName: z.string().trim().min(2).max(100).optional(),
     clinicalNote: z.string().trim().max(400).optional(),
   }),
+  z.object({
+    action: z.literal("requestClarification"),
+    patientId: z.string().trim().min(1).max(100).default("patient-ammi-salma"),
+    recordId: z.string().trim().min(1).max(120),
+    reviewerName: z.string().trim().min(2).max(100).optional(),
+    clarificationNote: z
+      .string()
+      .trim()
+      .min(5, "Clarification note for doctor review must be at least 5 characters.")
+      .max(500),
+  }),
 ]);

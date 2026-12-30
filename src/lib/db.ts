@@ -1475,6 +1475,14 @@ export class SehatDatabase {
       if (!Array.isArray(record.auditTrail)) {
         record.auditTrail = [];
       }
+      if (!Array.isArray(db.auditLogs)) {
+        db.auditLogs = [];
+      }
+      for (const entry of record.auditTrail) {
+        if (!db.auditLogs.some((l) => l.id === entry.id)) {
+          db.auditLogs.unshift(entry);
+        }
+      }
       db.records.unshift(record);
     }
     await this.writeRaw(db);
@@ -1618,7 +1626,7 @@ export class SehatDatabase {
       clinicalNote:
         clinicalNote?.trim() ||
         "Pharmacist completed HITL review, verified interactions/confidence flags, and signed off.",
-      summary: `Pharmacist (${reviewerName}) approved & signed off clinical record ${recordId}.`,
+      summary: `Pharmacist (${reviewerName}) transitioned record ${recordId}: ${previousStatus} → approved.`,
       timestamp: nowIso,
     };
 
@@ -1634,6 +1642,114 @@ export class SehatDatabase {
 
     await this.writeRaw(db);
     return record;
+  }
+
+  static async requestRecordClarification(
+    recordId: string,
+    patientId: string,
+    reviewerName = "Dr. Ayesha Khan, PharmD",
+    clarificationNote: string
+  ): Promise<DocumentAnalysisResult | null> {
+    const db = await this.readRaw();
+    const record = db.records.find((r) => r.id === recordId);
+    if (!record) return null;
+
+    const previousStatus = record.pharmacistReview?.status || "pending_review";
+    const nowIso = new Date().toISOString();
+    const cleanNote = clarificationNote.trim();
+
+    record.pharmacistReview = {
+      status: "needs_clarification",
+      reviewedAt: nowIso,
+      reviewedBy: reviewerName,
+      clarificationNote: cleanNote,
+    };
+
+    const auditEntry: ClinicalAuditLogEntry = {
+      id: `audit-clarify-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      recordId,
+      patientId,
+      actorRole: "pharmacist",
+      actorName: reviewerName,
+      action: "needs_clarification",
+      previousValue: previousStatus,
+      newValue: "needs_clarification",
+      clinicalNote: cleanNote,
+      summary: `Pharmacist (${reviewerName}) flagged ${recordId} as Needs Clarification (${previousStatus} → needs_clarification): "${cleanNote}"`,
+      timestamp: nowIso,
+    };
+
+    if (!Array.isArray(record.auditTrail)) {
+      record.auditTrail = [];
+    }
+    record.auditTrail.unshift(auditEntry);
+
+    if (!Array.isArray(db.auditLogs)) {
+      db.auditLogs = [];
+    }
+    db.auditLogs.unshift(auditEntry);
+
+    await this.writeRaw(db);
+    return record;
+  }
+
+  static async getClinicalAnalytics() {
+    const db = await this.readRaw();
+    const rxRecords = db.records.filter(
+      (r) => r.documentType === "prescription" || (r.medicines && r.medicines.length > 0)
+    );
+    const labRecords = db.records.filter((r) => r.documentType === "lab_report");
+
+    let drugInteractionsCaught = 0;
+    let allergyConflictsPrevented = 0;
+    let duplicateSaltsCaught = 0;
+    let doseAndPrecautionFlags = 0;
+
+    for (const r of db.records) {
+      for (const inter of r.interactions || []) {
+        if (inter.category === "allergy") {
+          allergyConflictsPrevented++;
+        } else if (inter.category === "duplicate_therapy") {
+          duplicateSaltsCaught++;
+        } else if (inter.category === "dosage_ceiling" || inter.category === "precaution") {
+          doseAndPrecautionFlags++;
+        } else {
+          drugInteractionsCaught++;
+        }
+      }
+    }
+
+    let pendingReviews = 0;
+    let approvedReviews = 0;
+    let needsClarificationReviews = 0;
+
+    for (const rx of rxRecords) {
+      const st = rx.pharmacistReview?.status || "pending_review";
+      if (st === "approved") {
+        approvedReviews++;
+      } else if (st === "needs_clarification") {
+        needsClarificationReviews++;
+      } else {
+        pendingReviews++;
+      }
+    }
+
+    return {
+      totalPatients: db.patients.length,
+      prescriptionsAnalyzed: rxRecords.length,
+      labReportsAnalyzed: labRecords.length,
+      drugInteractionsCaught,
+      allergyConflictsPrevented,
+      duplicateSaltsCaught,
+      doseAndPrecautionFlags,
+      pendingReviews,
+      approvedReviews,
+      needsClarificationReviews,
+      totalAuditEvents: (db.auditLogs || []).length,
+      records: db.records,
+      patients: db.patients,
+      auditLogs: db.auditLogs || [],
+    };
   }
 
   // Metrics for Impact Dashboard
