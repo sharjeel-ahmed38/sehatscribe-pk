@@ -572,11 +572,19 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                             : "Allergy Conflict"
                           : inter.category === "duplicate_therapy"
                             ? isUrdu
-                              ? "مکرر دوا"
-                              : "Duplicate Therapy"
-                            : isUrdu
-                              ? "ادویاتی تعامل"
-                              : "Drug Interaction"}
+                              ? "مکرر سالٹ / دوا"
+                              : "Duplicate Salt"
+                            : inter.category === "dosage_ceiling"
+                              ? isUrdu
+                                ? "یومیہ خوراک کی حد"
+                                : "Dose Ceiling Exceeded"
+                              : inter.category === "precaution"
+                                ? isUrdu
+                                  ? "طبی احتیاط"
+                                  : "Clinical Precaution"
+                                : isUrdu
+                                  ? "ادویاتی تعامل"
+                                  : "Drug Interaction"}
                       </span>
                       <bdi dir="ltr" className="font-bold text-slate-900 dark:text-slate-50 text-sm">
                         {inter.drugsInvolved.join(" + ")}
@@ -736,7 +744,8 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
               {medicines.map((med, idx) => {
                 const confidence = med.confidence ?? 95;
                 const medFlags = computeMedicineReviewFlags(med, record.interactions);
-                const isLowConfidence = medFlags.confidenceLevel === "low" || confidence < 85;
+                const isLowConfidence =
+                  Boolean(med.needsManualVerification) || medFlags.confidenceLevel === "low" || confidence < 85;
                 const isLocked = isMedicineVerificationLocked(med, record);
                 const isEditing = editingIndex === idx;
                 const genericMatch = findGenericForMedicine(med.name);
@@ -806,6 +815,15 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                           <span>{t.cds.confidenceLevelLabels[medFlags.confidenceLevel]}</span>
                           <bdi dir="ltr">({confidence}%)</bdi>
                         </span>
+
+                        {(med.needsManualVerification || isLowConfidence) && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800/70 inline-flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
+                            <span>
+                              {isUrdu ? "دستی تصدیق درکار" : "Needs Manual Verification"}
+                            </span>
+                          </span>
+                        )}
 
                         {isLocked && (
                           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 inline-flex items-center gap-1">

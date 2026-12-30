@@ -6,6 +6,7 @@ import { calculateGeminiCost, formatActionableGeminiError, isRateLimitedFailure 
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rateLimit";
 import { BuiltinSampleId, getCachedSampleExtraction, RATE_LIMIT_BADGE_TEXT } from "@/lib/sampleFallback";
 import { validateExtractedDocument } from "@/lib/validation";
+import { evaluateClinicalSafety } from "@/lib/safetyEngine";
 import { DocumentAnalysisResult, AgentStepTrace } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -222,33 +223,55 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        // STEP 2: Clinical Safety & Pharmacist Agent - Drug Interactions, Allergies & Duplicate Therapy
+        // STEP 2: Deterministic Clinical Safety Rules Engine (DDI, Allergies, Duplicate Salts, Ceilings, Precautions)
         const t2Start = Date.now();
         recordTrace({
           id: "step-2-safety",
-          agentName: "Clinical Safety & Pharmacist Agent",
+          agentName: "Deterministic Clinical Safety Engine",
           toolName: "check_drug_interactions",
           status: "running",
           durationMs: 0,
-          details: "Checking drug-drug interactions, patient allergies, and duplicate active ingredients..."
+          details: "Executing deterministic interaction, allergy cross-reactivity, salt duplication, dose ceiling & precaution rules..."
         });
 
-        const newMedNames = extractedDoc.medicines?.map((m) => m.name) || [];
-        const prescriptionDiff = await AgentTools.compare_prescription_with_history(patientId, extractedDoc.medicines);
-        const detectedInteractions = await AgentTools.check_drug_interactions(newMedNames, patientId);
+        const [patientProfile, patientRecords] = await Promise.all([
+          SehatDatabase.getPatientById(patientId),
+          SehatDatabase.getRecords(patientId)
+        ]);
+        const recentLabs = patientRecords
+          .filter((r) => r.documentType === "lab_report" && Array.isArray(r.biomarkers))
+          .sort((a, b) => new Date(b.rawAnalysisTimestamp).getTime() - new Date(a.rawAnalysisTimestamp).getTime())
+          .slice(0, 2)
+          .flatMap((r) => r.biomarkers || []);
+
+        const extractedMedicines = extractedDoc.medicines || [];
+        const newMedNames = extractedMedicines.map((m) => m.name);
+        const prescriptionDiff = await AgentTools.compare_prescription_with_history(patientId, extractedMedicines);
+        const safetyEvaluation = evaluateClinicalSafety({
+          medicines: extractedMedicines,
+          patient: patientProfile,
+          recentLabs
+        });
+        const detectedInteractions = safetyEvaluation.interactions;
+        extractedDoc.medicines = safetyEvaluation.normalizedMedicines;
         const t2Duration = Date.now() - t2Start;
 
         recordTrace({
           id: "step-2-safety",
-          agentName: "Clinical Safety & Pharmacist Agent",
+          agentName: "Deterministic Clinical Safety Engine",
           toolName: "check_drug_interactions",
           status: "done",
           durationMs: t2Duration,
           details:
             detectedInteractions.length > 0
-              ? `Flagged ${detectedInteractions.length} clinical alert(s) (interactions/allergies/duplicates) & compared ${prescriptionDiff.length} item(s) against history.`
-              : `No conflicts detected; compared ${prescriptionDiff.length} item(s) against patient history.`,
-          output: { interactionsFound: detectedInteractions, prescriptionDiff }
+              ? `Deterministic engine triggered ${detectedInteractions.length} clinical rule(s) & ${safetyEvaluation.manualVerificationFlags.length} manual review flag(s); compared ${prescriptionDiff.length} item(s) against history.`
+              : `Deterministic rules passed (${safetyEvaluation.manualVerificationFlags.length} manual verification flag(s)); compared ${prescriptionDiff.length} item(s) against history.`,
+          output: {
+            rulesTriggered: safetyEvaluation.findings.map((f) => f.ruleId),
+            manualVerificationFlags: safetyEvaluation.manualVerificationFlags,
+            interactionsFound: detectedInteractions,
+            prescriptionDiff
+          }
         });
 
         // STEP 3: Clinical Safety & Pharmacist Agent - Find Pakistani Generics
@@ -408,7 +431,11 @@ export async function POST(req: NextRequest) {
             : undefined;
 
         const hasUncertainConfidence = enrichedMedicines.some(
-          (m) => (m.confidence ?? 95) < 85 || m.confidenceLevel === "low" || m.requiresPharmacistReview
+          (m) =>
+            (m.confidence ?? 95) < 85 ||
+            m.confidenceLevel === "low" ||
+            m.needsManualVerification ||
+            m.requiresPharmacistReview
         );
         const hasFlaggedBiomarkers = enrichedBiomarkers.some(
           (b) => b.requiresPharmacistReview || b.confidenceLevel === "low"
@@ -417,6 +444,7 @@ export async function POST(req: NextRequest) {
           hasUncertainConfidence ||
           hasFlaggedBiomarkers ||
           detectedInteractions.length > 0 ||
+          safetyEvaluation.requiresPharmacistSignOff ||
           validation.status === "needs_review";
 
         const finalRecord: DocumentAnalysisResult = {

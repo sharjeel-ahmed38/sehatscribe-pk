@@ -8,6 +8,7 @@ import {
   isRecordPendingPharmacistVerification
 } from "./cds";
 import { detectDuplicateSaltsAndClasses, lookupPakistanMedicine } from "./pakMedicineDb";
+import { evaluateClinicalSafety } from "./safetyEngine";
 import {
   findPakistaniGenericsForMed,
   detectInteractions,
@@ -90,21 +91,33 @@ function normalizeExtractedDocument(raw: Partial<DocumentAnalysisResult>): Parti
           typeof med.confidence === "number" && !Number.isNaN(med.confidence)
             ? Math.min(100, Math.max(10, Math.round(med.confidence)))
             : 92;
+        const missingFields = Array.isArray(med.missingFields)
+          ? med.missingFields.map((f) => String(f).trim()).filter(Boolean)
+          : [];
+        const hasMissingCore =
+          missingFields.length > 0 ||
+          !med.strength?.trim() ||
+          /(illegible|unreadable|\?\?\?)/i.test(`${med.name} ${med.strength || ""} ${med.frequency || ""}`);
         const cdsFlags = computeMedicineReviewFlags({
           name: med.name.trim(),
           confidence: numericConfidence,
           confidenceLevel: med.confidenceLevel,
-          requiresPharmacistReview: med.requiresPharmacistReview
+          requiresPharmacistReview: Boolean(med.requiresPharmacistReview || hasMissingCore)
         });
         return {
           ...med,
           id: med.id || `med-${idx + 1}`,
           name: med.name.trim(),
+          genericSalt: typeof med.genericSalt === "string" ? med.genericSalt.trim() : undefined,
           strength: med.strength || "",
+          dosage: typeof med.dosage === "string" ? med.dosage.trim() : undefined,
           frequency: med.frequency || "As directed",
           duration: med.duration || "As prescribed",
+          route: typeof med.route === "string" ? med.route.trim() : "Oral",
           foodTiming: med.foodTiming || "after_food",
           slots: normalizedSlots,
+          missingFields,
+          needsManualVerification: Boolean(numericConfidence < 85 || cdsFlags.confidenceLevel === "low" || hasMissingCore),
           confidence: numericConfidence,
           confidenceLevel: cdsFlags.confidenceLevel,
           requiresPharmacistReview: cdsFlags.requiresPharmacistReview,
@@ -195,15 +208,17 @@ export const AgentTools = {
       };
     }
 
-    const prompt = `Parse this Pakistani handwritten prescription or lab report (Chughtai/AKU/IDC) into STRICT valid JSON only (no markdown).
-CDS Guardrail: Frame every summary and interpretation strictly as clinical decision-support observations only—never a final diagnosis and never autonomous prescription or dosage edits.
+    const prompt = `You are a Medical OCR & Structured Extraction Parser. Perform OCR extraction, structured field parsing, missing-field detection, and plain EN/Roman Urdu/Urdu instructions ONLY. Do NOT make autonomous diagnosis or autonomous prescription edits; deterministic safety rules evaluate risks server-side.
+Return STRICT valid JSON only (no markdown):
 {
   "documentType": "prescription" | "lab_report",
   "doctorOrLabInfo": { "doctorName": "", "clinicOrLabName": "", "specialty": "", "date": "YYYY-MM-DD", "city": "" },
   "medicines": [{
-    "id": "med-1", "name": "", "strength": "", "frequency": "", "duration": "",
+    "id": "med-1", "name": "", "genericSalt": "", "strength": "", "dosage": "1 tablet", "frequency": "", "duration": "", "route": "Oral",
     "foodTiming": "before_food" | "after_food" | "with_food" | "anytime",
-    "slots": ["subah"|"dopehar"|"shaam"|"raat"], "confidence": 0-100,
+    "slots": ["subah"|"dopehar"|"shaam"|"raat"],
+    "missingFields": [],
+    "confidence": 0-100,
     "confidenceLevel": "high" | "medium" | "low",
     "requiresPharmacistReview": true | false,
     "instructions": { "en": "", "roman_urdu": "", "urdu": "" }
@@ -218,10 +233,10 @@ CDS Guardrail: Frame every summary and interpretation strictly as clinical decis
   }],
   "summary": { "en": "", "roman_urdu": "", "urdu": "" }
 }
-Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistReview=true if handwriting or value is ambiguous. Set requiresPharmacistReview=true for any Critical/High/Low lab biomarker. Use Urdu script for "urdu", everyday Pakistani Roman Urdu for "roman_urdu".`;
+Rules: Never guess illegible handwriting silently. If handwritten name/strength/frequency is unclear, score confidence <85, set confidenceLevel="low", requiresPharmacistReview=true, and list unreadable attributes in "missingFields". Set requiresPharmacistReview=true for Critical/High/Low biomarkers. Use Urdu script for "urdu" and everyday Pakistani Roman Urdu for "roman_urdu".`;
 
     const strictRetryPrompt = `Return ONLY compact valid JSON (start with "{", end with "}", no markdown, keep every instruction/summary field under 15 words, escape all quotes):
-{"documentType":"prescription"|"lab_report","doctorOrLabInfo":{"doctorName":"","clinicOrLabName":"","specialty":"","date":"YYYY-MM-DD","city":""},"medicines":[{"id":"med-1","name":"","strength":"","frequency":"","duration":"","foodTiming":"after_food"|"before_food","slots":["subah"],"confidence":90,"instructions":{"en":"","roman_urdu":"","urdu":""}}],"biomarkers":[{"name":"","value":0,"unit":"","normalMin":0,"normalMax":0,"status":"Normal"|"High"|"Low"|"Critical","interpretation":{"en":"","roman_urdu":"","urdu":""}}],"summary":{"en":"","roman_urdu":"","urdu":""}}`;
+{"documentType":"prescription"|"lab_report","doctorOrLabInfo":{"doctorName":"","clinicOrLabName":"","specialty":"","date":"YYYY-MM-DD","city":""},"medicines":[{"id":"med-1","name":"","genericSalt":"","strength":"","dosage":"1 tab","frequency":"","duration":"","route":"Oral","foodTiming":"after_food"|"before_food","slots":["subah"],"missingFields":[],"confidence":90,"instructions":{"en":"","roman_urdu":"","urdu":""}}],"biomarkers":[{"name":"","value":0,"unit":"","normalMin":0,"normalMax":0,"status":"Normal"|"High"|"Low"|"Critical","interpretation":{"en":"","roman_urdu":"","urdu":""}}],"summary":{"en":"","roman_urdu":"","urdu":""}}`;
 
     if (onTrace) onTrace("Calling consolidated Gemini Vision API with multimodal payload...");
 
@@ -284,16 +299,55 @@ Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistRev
     return extracted;
   },
 
-  // Tool 2: Check Drug Interactions, Allergy Conflicts & Duplicate Therapy
+  // Tool 2: Hybrid Deterministic Safety Rules Engine (DDI, Allergies, Duplicate Salt, Ceilings, Precautions)
+  evaluate_deterministic_safety: async (
+    medicines: NonNullable<DocumentAnalysisResult["medicines"]>,
+    patientId: string
+  ) => {
+    const [patient, records] = await Promise.all([
+      SehatDatabase.getPatientById(patientId),
+      SehatDatabase.getRecords(patientId)
+    ]);
+    const recentLabs = records
+      .filter((r) => r.documentType === "lab_report" && Array.isArray(r.biomarkers))
+      .sort((a, b) => new Date(b.rawAnalysisTimestamp).getTime() - new Date(a.rawAnalysisTimestamp).getTime())
+      .slice(0, 2)
+      .flatMap((r) => r.biomarkers || []);
+
+    return evaluateClinicalSafety({
+      medicines,
+      patient,
+      recentLabs
+    });
+  },
+
+  // Backwards-compatible wrapper accepting string[]
   check_drug_interactions: async (newMedicines: string[], patientId: string): Promise<DrugInteraction[]> => {
     if (!newMedicines || newMedicines.length === 0) {
       return [];
     }
+    const syntheticMeds: NonNullable<DocumentAnalysisResult["medicines"]> = newMedicines.map((name, idx) => ({
+      id: `check-${idx}`,
+      name,
+      strength: "",
+      frequency: "As directed",
+      duration: "As prescribed",
+      foodTiming: "after_food",
+      slots: ["subah"],
+      confidence: 95,
+      instructions: { en: "", roman_urdu: "", urdu: "" }
+    }));
+
+    const evaluation = await AgentTools.evaluate_deterministic_safety(syntheticMeds, patientId);
+    if (evaluation.interactions.length > 0) {
+      return evaluation.interactions;
+    }
+
+    // Preserve legacy string-based rules for any unlisted pairs
     const patient = await SehatDatabase.getPatientById(patientId);
     const existingMeds = patient ? patient.activeMedications.map((m) => m.name) : [];
     const allergies = patient?.allergies || [];
     const allMeds = [...newMedicines, ...existingMeds];
-
     const interactionAlerts: DrugInteraction[] = detectInteractions(allMeds).map((item) => ({
       severity: item.severity,
       category: "interaction",
@@ -305,17 +359,11 @@ Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistRev
       recommendedAction: item.recommendedAction,
       recommendation: item.recommendation
     }));
-
-    const allergyAlerts: DrugInteraction[] = detectAllergyConflicts(newMedicines, allergies);
-    const pakSaltAlerts: DrugInteraction[] = detectDuplicateSaltsAndClasses(newMedicines, existingMeds);
-    const legacyDuplicateAlerts: DrugInteraction[] = detectDuplicateTherapy(newMedicines, existingMeds).filter(
-      (legacy) =>
-        !pakSaltAlerts.some(
-          (pak) =>
-            pak.drugsInvolved.join("|") === legacy.drugsInvolved.join("|")
-        )
+    const allergyAlerts = detectAllergyConflicts(newMedicines, allergies);
+    const pakSaltAlerts = detectDuplicateSaltsAndClasses(newMedicines, existingMeds);
+    const legacyDuplicateAlerts = detectDuplicateTherapy(newMedicines, existingMeds).filter(
+      (legacy) => !pakSaltAlerts.some((pak) => pak.drugsInvolved.join("|") === legacy.drugsInvolved.join("|"))
     );
-
     return [...allergyAlerts, ...pakSaltAlerts, ...interactionAlerts, ...legacyDuplicateAlerts];
   },
 
@@ -578,10 +626,11 @@ Rules: Score confidence <85 and set confidenceLevel="low", requiresPharmacistRev
 
     const medNames = editedMedicines.map((m) => m.name);
     const prescriptionDiff = await AgentTools.compare_prescription_with_history(patientId, editedMedicines, recordId);
-    const detectedInteractions = await AgentTools.check_drug_interactions(medNames, patientId);
+    const safetyEvaluation = await AgentTools.evaluate_deterministic_safety(editedMedicines, patientId);
+    const detectedInteractions = safetyEvaluation.interactions;
 
-    // Re-evaluate CDS review flags against re-checked interactions (keeps HIGH-interaction meds gated)
-    const updatedMedicines = editedMedicines.map((med) => {
+    // Re-evaluate CDS review flags against re-checked deterministic findings (keeps HIGH-interaction meds gated)
+    const updatedMedicines = safetyEvaluation.normalizedMedicines.map((med) => {
       const flags = computeMedicineReviewFlags(med, detectedInteractions);
       return {
         ...med,

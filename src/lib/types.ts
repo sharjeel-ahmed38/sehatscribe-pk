@@ -64,6 +64,9 @@ export interface PatientProfile {
   allergies: string[];
   chronicConditions: string[];
   activeMedications: ActiveMedication[];
+  isPregnant?: boolean;
+  renalImpairment?: boolean;
+  hepaticImpairment?: boolean;
   createdAt: string;
 }
 
@@ -97,11 +100,16 @@ export interface MedicationScheduleItem {
 export interface ExtractedMedicine {
   id: string;
   name: string;
+  genericSalt?: string;
   strength: string;
+  dosage?: string;
   frequency: string;
   duration: string;
+  route?: string;
   foodTiming: "before_food" | "after_food" | "with_food" | "anytime";
   slots: ("subah" | "dopehar" | "shaam" | "raat")[];
+  missingFields?: string[];
+  needsManualVerification?: boolean;
   confidence: number;
   confidenceLevel?: ConfidenceLevel;
   requiresPharmacistReview?: boolean;
@@ -131,7 +139,8 @@ export interface LabBiomarker {
 
 export interface DrugInteraction {
   severity: "HIGH" | "MEDIUM" | "LOW";
-  category?: "interaction" | "allergy" | "duplicate_therapy";
+  category?: "interaction" | "allergy" | "duplicate_therapy" | "precaution" | "dosage_ceiling";
+  ruleId?: string;
   drugsInvolved: string[];
   clinicalReason: string;
   mechanism?: string;
